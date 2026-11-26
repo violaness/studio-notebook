@@ -2001,6 +2001,10 @@ snApplyTheme();
       <select id="edit-billwith" style="width:100%;font-family:'Special Elite',cursive;font-size:0.93rem;border:1.5px solid var(--tech-bd);border-radius:8px;padding:9px 11px;background:var(--paper);color:var(--ink);box-sizing:border-box"></select>
       <div style="font-size:0.7rem;color:var(--muted);margin-top:5px">For brothers and sisters, or parent and child: one invoice, one Paid tick.</div>
     </div>
+    <div class="field-group" style="background:#fff7ec;border-radius:10px;padding:10px 12px">
+      <label style="display:flex;align-items:center;gap:10px;font-size:0.9rem;cursor:pointer"><input type="checkbox" id="edit-paysweekly" style="width:22px;height:22px"> 📅 Pays weekly (no invoice)</label>
+      <div style="font-size:0.7rem;color:var(--muted);margin-top:5px">Tick each lesson off as the money arrives: tap their name on the Billing sheet.</div>
+    </div>
     <div class="field-group">
       <label class="field-label">Parent / contact email (optional)</label>
       <input type="text" id="edit-email" placeholder="email@example.com">
@@ -6868,6 +6872,7 @@ function openEditModal(id) {
   document.getElementById('edit-rent-fee').value = _rent.fee || '';
   // Who they share an invoice with (any other pupil in the same family group)
   const _mate = s.billWith ? students.find(function(x){ return x.id !== s.id && x.billWith === s.billWith; }) : null;
+  document.getElementById('edit-paysweekly').checked = !!s.paysWeekly;
   document.getElementById('edit-billwith').innerHTML = '<option value="">Just this pupil</option>'
     + students.filter(function(x){ return x.id !== s.id && (!x.retired || (s.billWith && x.billWith === s.billWith)); })
       .sort(function(a, b){ return a.name.localeCompare(b.name); })
@@ -6904,6 +6909,7 @@ function saveEditModal() {
     ? { on: true, what: document.getElementById('edit-rent-what').value.trim(), fee: parseFloat(document.getElementById('edit-rent-fee').value) || 0 }
     : null;
   setBillWith(s, document.getElementById('edit-billwith').value);
+  if (document.getElementById('edit-paysweekly').checked) s.paysWeekly = true; else delete s.paysWeekly;
   save();
   closeEditModal();
   renderDetail(s);
@@ -12907,6 +12913,91 @@ function togglePaid(pupilId) {
   renderBilling();
 }
 
+// Tap a name on the billing sheet: a little pop-up listing every lesson date
+// in that half-term, with what each one was marked as.
+// Weekly payers: each charged lesson can be ticked as paid (entry.paidOn)
+function lessonAmount(s, e) { const r = pupilRate(s); return r ? r + lenPriceDiff(s, entryLen(s, e)) : 0; }
+function weeklyPaidSummary(s, block) {
+  let count = 0, paid = 0, amt = 0, paidAmt = 0;
+  (s.log || []).forEach(function(e) {
+    if (e.attendance !== 'present' && e.attendance !== 'absent-late') return;
+    const d = parseLogDate(e.date); if (!d || d < block.start || d > block.end) return;
+    const a = lessonAmount(s, e);
+    count++; amt += a;
+    if (e.paidOn) { paid++; paidAmt += a; }
+  });
+  return { count: count, paid: paid, amt: amt, paidAmt: paidAmt };
+}
+function toggleLessonPaid(id, date, blockIdx) {
+  const s = getStudent(id); if (!s) return;
+  const e = (s.log || []).find(function(x){ return x.date === date; }); if (!e) return;
+  if (e.paidOn) delete e.paidOn; else e.paidOn = isoLocal(new Date());
+  save(); showBillingDates(id, blockIdx);
+  try { renderBilling(); } catch (err) {}
+}
+function setLessonPaidDate(id, date, blockIdx, val) {
+  const s = getStudent(id); if (!s) return;
+  const e = (s.log || []).find(function(x){ return x.date === date; }); if (!e) return;
+  if (val) e.paidOn = val; else delete e.paidOn;
+  save(); showBillingDates(id, blockIdx);
+  try { renderBilling(); } catch (err) {}
+}
+function showBillingDates(id, blockIdx) {
+  const s = getStudent(id); const block = termBlocks()[blockIdx]; if (!s || !block) return;
+  const ATT = {
+    'present':       ['✓ Present', 'var(--viola)', true],
+    'absent-late':   ['✕ Late cancel (charged)', '#c0392b', true],
+    'absent-notice': ['– Good notice', 'var(--muted)', false],
+    'cancelled':     ['– Cancelled by me', 'var(--muted)', false]
+  };
+  const list = (s.log || []).map(function(e){ return { e: e, d: parseLogDate(e.date) }; })
+    .filter(function(x){ return x.d && x.d >= block.start && x.d <= block.end && (x.e.attendance || String(x.e.text || '').trim()); })
+    .sort(function(a, b){ return a.d - b.d; });
+  const norm = normalLen(s);
+  let charged = 0;
+  const rows = list.map(function(x) {
+    const a = ATT[x.e.attendance] || ['No mark yet', '#e67e22', false];
+    if (a[2]) charged++;
+    const len = entryLen(s, x.e);
+    // Weekly payers get a Paid tick on each charged lesson
+    let payBit = a[2] ? '<span style="font-size:0.72rem;color:var(--muted)">💷</span>' : '';
+    if (s.paysWeekly && a[2]) {
+      const pd = x.e.paidOn;
+      const dt = pd ? ymdLocal(pd).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '';
+      payBit = '<span style="display:flex;align-items:center;gap:4px;flex:0 0 auto">'
+        + (pd ? '<label title="Change the date it was paid" style="position:relative;font-size:0.68rem;color:var(--viola);cursor:pointer">' + esc(dt) + ' ✏️<input type="date" value="' + pd + '" onchange="setLessonPaidDate(\'' + s.id + '\',\'' + escJs(x.e.date) + '\',' + blockIdx + ',this.value)" style="position:absolute;inset:0;opacity:0;width:100%;height:100%;border:none;padding:0"></label>' : '')
+        + '<button onclick="toggleLessonPaid(\'' + s.id + '\',\'' + escJs(x.e.date) + '\',' + blockIdx + ')" style="padding:4px 9px;border-radius:999px;cursor:pointer;font-family:\'Special Elite\',cursive;font-size:0.74rem;border:1.5px solid ' + (pd ? 'var(--viola)' : '#e67e22') + ';background:' + (pd ? 'var(--viola)' : '#fff') + ';color:' + (pd ? '#fff' : '#b7791f') + '">' + (pd ? '✓ Paid' : '☐ Paid') + '</button></span>';
+    }
+    return '<div style="display:flex;align-items:center;gap:10px;padding:7px 2px;border-bottom:1px dashed var(--warm)">'
+      + '<span style="flex:0 0 7.5em;font-size:0.88rem;font-weight:700">' + esc(x.d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })) + '</span>'
+      + '<span style="flex:1;font-size:0.82rem;color:' + a[1] + '">' + a[0] + (len !== norm ? ' <span style="font-size:0.7rem;color:#e67e22">⏱ ' + len + ' min</span>' : '') + '</span>'
+      + payBit
+      + '</div>';
+  }).join('');
+  let weeklySum = '';
+  if (s.paysWeekly) {
+    const w = weeklyPaidSummary(s, block), owe = w.amt - w.paidAmt;
+    weeklySum = '<div style="margin-top:10px;padding:8px 10px;border-radius:10px;background:' + (owe > 0.005 ? '#fff7ec' : 'var(--soft-green2)') + ';border:1.5px solid ' + (owe > 0.005 ? '#f3c99c' : 'var(--string)') + ';font-size:0.85rem">'
+      + '📅 Paid <strong>' + w.paid + ' of ' + w.count + '</strong> · ' + money(w.paidAmt) + ' of ' + money(w.amt)
+      + (owe > 0.005 ? '<br><strong style="color:#b7791f">Still to pay: ' + money(owe) + '</strong>' : '<br><strong style="color:var(--viola)">All paid ✓</strong>')
+      + '</div>';
+  }
+  let ov = document.getElementById('billing-dates-pop');
+  if (!ov) {
+    ov = document.createElement('div'); ov.id = 'billing-dates-pop'; ov.className = 'modal-overlay';
+    ov.onclick = function(e){ if (e.target === ov) ov.classList.remove('open'); };
+    document.body.appendChild(ov);
+  }
+  ov.innerHTML = '<div class="modal" style="max-width:420px">'
+    + '<h2 style="margin-bottom:2px">' + instrDot(s.instrument) + esc(s.name) + '</h2>'
+    + '<div style="font-size:0.78rem;color:var(--muted);margin-bottom:10px">' + esc(block.label) + ' · ' + block.start.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + ' – ' + block.end.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + '</div>'
+    + (rows || '<div style="font-size:0.85rem;color:var(--muted);font-style:italic;padding:8px 0">No lessons logged in this half-term yet.</div>')
+    + '<div style="font-size:0.85rem;font-weight:700;color:var(--deep);margin-top:10px">💷 ' + charged + ' chargeable lesson' + (charged === 1 ? '' : 's') + '</div>'
+    + weeklySum
+    + '<div class="modal-actions"><button class="btn-primary" onclick="document.getElementById(\'billing-dates-pop\').classList.remove(\'open\')">Close</button></div>'
+    + '</div>';
+  ov.classList.add('open');
+}
 function renderBilling() {
   const sheet = document.getElementById('billing-sheet');
   const sel = document.getElementById('billing-term-select');
@@ -12937,7 +13028,7 @@ function renderBilling() {
     return;
   }
 
-  let grand = 0, grandMoney = 0, missingRate = 0, paidMoney = 0;
+  let grand = 0, grandMoney = 0, missingRate = 0, paidMoney = 0, paidBtnW = null;
   const paidMap = billingPaid[billingKey(block)] || {};
   const rows = roster.map(function(s) {
     const n = countChargeable(s, block);
@@ -12959,6 +13050,14 @@ function renderBilling() {
         + 'border:1.5px solid ' + (paid ? 'var(--viola)' : '#d6ddd2') + ';background:' + (paid ? 'var(--viola)' : '#fff') + ';color:' + (paid ? '#fff' : 'var(--muted)') + '">'
         + (paid ? '✓ Paid' : '☐ Paid') + '</button>'
       : '';
+    // Weekly payers: a "paid x of y" badge (opens the lesson list to tick payments)
+    if (s.paysWeekly) {
+      const wk = weeklyPaidSummary(s, block);
+      const done = wk.count && wk.paid === wk.count;
+      paidMoney += wk.paidAmt;
+      paidBtnW = '<button onclick="showBillingDates(\'' + s.id + '\',' + chosen + ')" title="Weekly payer: tap to tick off payments" style="flex:0 0 auto;display:flex;align-items:center;gap:5px;padding:5px 9px;border-radius:999px;cursor:pointer;font-family:\'Special Elite\',cursive;font-size:0.78rem;'
+        + 'border:1.5px solid ' + (done ? 'var(--viola)' : '#e67e22') + ';background:' + (done ? 'var(--viola)' : '#fff7ec') + ';color:' + (done ? '#fff' : '#b7791f') + '">📅 ' + wk.paid + '/' + wk.count + ' paid</button>';
+    } else paidBtnW = null;
     const noteSpan = function(t, c) { return '<span style="display:block;font-size:0.66rem;font-weight:400;color:' + c + '">' + t + '</span>'; };
     const rentNote = ((s.rental && s.rental.on && s.rental.fee) ? noteSpan('incl. £' + s.rental.fee + ' rental', 'var(--deep)') : '')
       + (manualAmt ? noteSpan('incl. ' + money(manualAmt) + (manualAmt < 0 ? ' adjustment' : ' extras'), 'var(--deep)') : '')
@@ -13005,10 +13104,10 @@ function renderBilling() {
     // Number first (left), in a fixed-width box, so it sits right next to the name
     return '<div style="display:flex;align-items:center;gap:10px;padding:10px 6px;background:' + (paid ? 'var(--soft-green2)' : 'var(--card-bg)') + ';border:1.5px solid ' + (paid ? 'var(--string)' : 'var(--warm)') + ';border-radius:12px">' +
       '<span style="flex:0 0 auto;width:2em;height:2em;display:flex;align-items:center;justify-content:center;background:var(--tech-bg);border:1.5px solid var(--tech-bd);border-radius:10px;font-size:1rem;font-weight:800;color:var(--deep)">' + n + '</span>' +
-      '<span style="font-size:0.92rem;color:var(--ink);line-height:1.2;min-width:0">' + instrDot(s.instrument) + esc(s.name) + (s.scheme === 'latestarter' ? ' <span style="font-size:0.65rem;background:#fff3e0;color:#b7791f;border-radius:999px;padding:1px 6px;white-space:nowrap">Late Starter</span>' : '') + famNote + sentNote + paidLine + flag + '</span>' +
+      '<span onclick="showBillingDates(\'' + s.id + '\',' + chosen + ')" title="Tap to see their lesson dates" style="font-size:0.92rem;color:var(--ink);line-height:1.2;min-width:0;cursor:pointer;text-decoration:underline;text-decoration-color:var(--warm);text-underline-offset:3px">' + instrDot(s.instrument) + esc(s.name) + (s.scheme === 'latestarter' ? ' <span style="font-size:0.65rem;background:#fff3e0;color:#b7791f;border-radius:999px;padding:1px 6px;white-space:nowrap">Late Starter</span>' : '') + famNote + sentNote + paidLine + flag + '</span>' +
       owed +
       (famBill ? '<button onclick="openInvoiceModal(\'' + s.id + '\')" title="Make invoice" style="flex:0 0 auto;padding:4px 7px;border-radius:999px;cursor:pointer;border:1.5px solid var(--tech-bd);background:var(--tech-bg);font-size:0.95rem;line-height:1">🧾</button>' : '') +
-      thanksPill + paidBtn +
+      thanksPill + (paidBtnW || paidBtn) +
     '</div>';
   }).join('');
 
