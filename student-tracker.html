@@ -3876,7 +3876,18 @@ function renderDetail(s, preserveTab = false) {
   const logHTML = buildLogHTML(s);
 
   el.innerHTML = `
+    <!-- Previous / Next pupil at the very top, away from this pupil's name -->
+    <div id="next-pupil-banner">${nextPupilHTML(s)}</div>
     <div class="detail-header" style="flex-direction:column;gap:12px">
+      <div class="detail-actions" style="display:flex;flex-wrap:wrap;gap:8px;width:100%;border-bottom:1px solid var(--warm);padding-bottom:12px">
+        ${termPickerHTML(s)}
+        <button onclick="toggleLittleDetails('${s.id}')" style="background:#f0ede8;border:none;border-radius:10px;padding:0 14px;height:38px;font-family:'Special Elite',cursive;font-size:0.82rem;color:var(--muted);cursor:pointer" title="Little details about this pupil">🐢 Details</button>
+        <button onclick="openEditModal('${s.id}')" style="background:#f0ede8;border:none;border-radius:10px;padding:0 14px;height:38px;font-family:'Special Elite',cursive;font-size:0.82rem;color:var(--viola);cursor:pointer" title="Edit pupil">✏️ Edit</button>
+        <button onclick="openExtraLessonModal('${s.id}')" style="background:#f0ede8;border:none;border-radius:10px;padding:0 14px;height:38px;font-family:'Special Elite',cursive;font-size:0.82rem;color:var(--viola);cursor:pointer" title="Add extra lesson this week">+ Extra</button>
+        <button onclick="exportSinglePupil('${s.id}')" style="background:#f0ede8;border:none;border-radius:10px;padding:0 14px;height:38px;font-family:'Special Elite',cursive;font-size:0.82rem;color:var(--violin);cursor:pointer" title="Practice plan">✉ Plan</button>
+        <button onclick="toggleFollowUp('${s.id}')" title="${s.followUp?'Clear follow-up flag':'Flag for follow-up'}"
+          style="background:${s.followUp?'#e67e22':'#f0ede8'};color:${s.followUp?'#fff':'var(--muted)'};border:none;border-radius:10px;padding:0 14px;height:38px;font-family:'Special Elite',cursive;font-size:0.9rem;cursor:pointer;margin-left:auto">🚩</button>
+      </div>
       <div style="display:flex;gap:14px;align-items:flex-start;width:100%">
         <div class="detail-avatar avatar-${s.instrument}" title="Chargeable lessons this half-term">
           <span style="font-size:1.5rem;font-weight:800;line-height:1">${currentChargeableCount(s)}</span>
@@ -3896,17 +3907,7 @@ function renderDetail(s, preserveTab = false) {
           ${pupilMetaHTML(s)}
         </div>
       </div>
-      <div class="detail-actions" style="display:flex;flex-wrap:wrap;gap:8px;width:100%;border-top:1px solid var(--warm);padding-top:12px">
-        ${termPickerHTML(s)}
-        <button onclick="toggleLittleDetails('${s.id}')" style="background:#f0ede8;border:none;border-radius:10px;padding:0 14px;height:38px;font-family:'Special Elite',cursive;font-size:0.82rem;color:var(--muted);cursor:pointer" title="Little details about this pupil">🐢 Details</button>
-        <button onclick="openEditModal('${s.id}')" style="background:#f0ede8;border:none;border-radius:10px;padding:0 14px;height:38px;font-family:'Special Elite',cursive;font-size:0.82rem;color:var(--viola);cursor:pointer" title="Edit pupil">✏️ Edit</button>
-        <button onclick="openExtraLessonModal('${s.id}')" style="background:#f0ede8;border:none;border-radius:10px;padding:0 14px;height:38px;font-family:'Special Elite',cursive;font-size:0.82rem;color:var(--viola);cursor:pointer" title="Add extra lesson this week">+ Extra</button>
-        <button onclick="exportSinglePupil('${s.id}')" style="background:#f0ede8;border:none;border-radius:10px;padding:0 14px;height:38px;font-family:'Special Elite',cursive;font-size:0.82rem;color:var(--violin);cursor:pointer" title="Practice plan">✉ Plan</button>
-        <button onclick="toggleFollowUp('${s.id}')" title="${s.followUp?'Clear follow-up flag':'Flag for follow-up'}"
-          style="background:${s.followUp?'#e67e22':'#f0ede8'};color:${s.followUp?'#fff':'var(--muted)'};border:none;border-radius:10px;padding:0 14px;height:38px;font-family:'Special Elite',cursive;font-size:0.9rem;cursor:pointer;margin-left:auto">🚩</button>
-      </div>
     </div>
-    <div id="next-pupil-banner">${nextPupilHTML(s)}</div>
 
     <details class="section-card little-details-panel" id="little-details-${s.id}" style="margin-bottom:8px;padding:0">
       <summary style="display:none;list-style:none"></summary>
@@ -11421,7 +11422,7 @@ function nextPupilHTML(s) {
   }
   const bg = imminent ? '#e67e22' : 'var(--string)', fg = imminent ? '#fff' : 'var(--ink)';
   const btn = 'border:none;border-radius:10px;padding:12px 14px;font-family:\'Special Elite\',cursive;font-size:0.9rem;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:10px';
-  return '<div style="margin-top:10px;display:flex;gap:8px">'
+  return '<div style="margin:0 0 10px;display:flex;gap:8px">'
     + (prev ? '<button onclick="stepPupil(\'' + s.id + '\',-1)" title="Previous pupil" style="' + btn + ';flex:0 1 auto;max-width:40%;background:var(--warm);color:var(--ink)"><span>←</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(prev.name) + '</span></button>' : '')
     + (next ? '<button onclick="stepPupil(\'' + s.id + '\',1)" style="' + btn + ';flex:1;justify-content:space-between;background:' + bg + ';color:' + fg + '"><span>' + 'Next →</span><span>' + esc(next.name) + ' · ' + esc(lbl(next)) + '</span></button>' : '<div style="flex:1;text-align:right;font-size:0.78rem;color:var(--muted);padding:12px 6px">' + (run.mode === 'week' ? 'Last pupil of the week' : 'Last pupil today') + '</div>')
     + '</div>';
