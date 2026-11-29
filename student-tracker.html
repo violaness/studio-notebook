@@ -2252,6 +2252,28 @@ snApplyTheme();
   </div>
 </div>
 
+<!-- EXAM SCALE LISTS: paste / edit -->
+<div class="modal-overlay" id="exam-list-modal" onclick="if(event.target===this)closeExamListModal()">
+  <div class="modal">
+    <h2>🎓 Exam scale lists</h2>
+    <div style="font-size:0.75rem;color:var(--muted);margin:-6px 0 10px">Saved once, then add to any pupil from their Scale checklist.</div>
+    <div id="exam-list-saved" style="margin-bottom:12px"></div>
+    <div class="field-group">
+      <label class="field-label" for="exam-list-name">List name</label>
+      <input type="text" id="exam-list-name" placeholder="e.g. ABRSM Grade 8 Violin">
+    </div>
+    <div class="field-group">
+      <label class="field-label" for="exam-list-text">Paste the list</label>
+      <textarea id="exam-list-text" rows="10" oninput="examPreview()" placeholder="SCALES (3 octaves)&#10;Bowing: separate or slurred&#10;- Ab major&#10;- G# harmonic minor&#10;&#10;ARPEGGIOS (3 octaves)&#10;- Ab major" style="width:100%;box-sizing:border-box;font-family:'Special Elite',cursive;font-size:0.85rem;padding:8px 10px;border:1.5px solid #e0ddd8;border-radius:8px"></textarea>
+      <div id="exam-list-preview" style="font-size:0.75rem;color:var(--viola);margin-top:6px"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-ghost" onclick="closeExamListModal()">Cancel</button>
+      <button class="btn-primary" id="exam-list-save" onclick="saveExamListFromModal()">Save list</button>
+    </div>
+  </div>
+</div>
+
 <!-- SEARCH EVERYTHING -->
 <div class="modal-overlay" id="search-all-modal" onclick="if(event.target===this)closeSearchAll()">
   <div class="modal">
@@ -4242,6 +4264,10 @@ function renderDetail(s, preserveTab = false) {
       <!-- SCALE CHECKLIST -->
       <section class="admin-panel technique-panel" id="tech-panel-scales" style="display:none">
         <div class="admin-panel-head"><span>🎼 Scale checklist</span><button class="admin-panel-close" onclick="closeTechniqueSections('${s.id}')">✕ Close</button></div>
+        <div style="background:#f3fafc;border:1.5px solid #b9e2ee;border-radius:12px;padding:10px 12px;margin-bottom:14px">
+          <div style="font-size:0.85rem;font-weight:700;color:var(--violin);margin-bottom:8px">🎓 Exam scales</div>
+          <div id="exam-scales-${s.id}">${examScalesHTML(s)}</div>
+        </div>
         <div id="scales-list-${s.id}">${scalesHTML(s)}</div>
         <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
           <button onclick="openAddKeyModal('${s.id}')"
@@ -12863,6 +12889,182 @@ function toggleLittleDetails(pupilId) {
 }
 
 // Technique tab dashboard: open one section panel, hide the rest, highlight tile.
+// ── EXAM SCALE LISTS ─────────────────────────────────────────────────────
+// Paste a board's scale requirements once (e.g. ABRSM Grade 8 Violin) and
+// add it to any pupil. Each scale ticks: empty → orange (working on it) →
+// green (done). Lists are kept in 'studio_exam_scales'; a pupil's ticks are
+// in s.examScales = [{ listId, ticks: { 'Section|Item': 1 or 2 } }].
+let examScaleLists = (function(){ try { return JSON.parse(localStorage.getItem('studio_exam_scales') || '[]'); } catch (e) { return []; } })();
+function saveExamLists() { localStorage.setItem('studio_exam_scales', JSON.stringify(examScaleLists)); }
+// Turn pasted text into { title, sections: [{ title, notes: [], items: [] }] }
+function parseExamScales(text) {
+  const lines = String(text || '').split('\n').map(function(l){ return l.replace(/\s+$/, ''); }).filter(function(l){ return l.trim(); });
+  const isItem = function(l){ return /^\s*([-•*–]|\d+[.)])\s+/.test(l); };
+  const isNote = function(l){ return /^\s*[A-Za-z][^:]{0,24}:\s/.test(l) && !isItem(l); };
+  let title = '', sections = [], cur = null;
+  lines.forEach(function(l, i) {
+    if (isItem(l)) {
+      if (!cur) { cur = { title: 'Scales', notes: [], items: [] }; sections.push(cur); }
+      cur.items.push(l.replace(/^\s*([-•*–]|\d+[.)])\s+/, '').trim());
+    } else if (isNote(l) && cur && !cur.items.length) {
+      cur.notes.push(l.trim());
+    } else {
+      // The first line is the list's title when another heading follows it
+      if (i === 0 && lines[1] && !isItem(lines[1]) && !isNote(lines[1])) { title = l.trim(); return; }
+      cur = { title: l.trim().replace(/^#\s*/, ''), notes: [], items: [] }; sections.push(cur);
+    }
+  });
+  return { title: title, sections: sections.filter(function(s){ return s.items.length; }) };
+}
+function examList(id) { return examScaleLists.find(function(l){ return l.id === id; }); }
+function examItemKeys(list) {
+  const out = [];
+  parseExamScales(list.text).sections.forEach(function(sec){ sec.items.forEach(function(it){ out.push(sec.title + '|' + it); }); });
+  return out;
+}
+function examProgress(s, entry) {
+  const list = examList(entry.listId); if (!list) return { done: 0, going: 0, total: 0 };
+  const keys = examItemKeys(list); let done = 0, going = 0;
+  keys.forEach(function(k){ const l = bookTickLevel((entry.ticks || {})[k]); if (l === 2) done++; else if (l === 1) going++; });
+  return { done: done, going: going, total: keys.length };
+}
+const examOpen = {};
+function examScalesHTML(s) {
+  const mine = (s.examScales || []).filter(function(e){ return examList(e.listId); });
+  const available = examScaleLists.filter(function(l){ return !mine.some(function(e){ return e.listId === l.id; }); });
+  let html = '';
+  mine.forEach(function(entry, ei) {
+    const list = examList(entry.listId), parsed = parseExamScales(list.text), pr = examProgress(s, entry);
+    const pct = pr.total ? Math.round(100 * pr.done / pr.total) : 0;
+    const key = s.id + '|' + list.id, open = examOpen[key] !== false;
+    html += '<div style="border:1.5px solid var(--warm);border-radius:12px;margin-bottom:10px;overflow:hidden;background:#fff">'
+      + '<div onclick="examOpen[\'' + key + '\']=' + (open ? 'false' : 'true') + ';refreshExamScales(\'' + s.id + '\')" style="cursor:pointer;padding:10px 12px;background:#e3f4fa;display:flex;align-items:center;gap:10px">'
+      + '<span style="flex:1;font-weight:700;font-size:0.92rem">🎓 ' + esc(list.name) + '</span>'
+      + '<span style="font-size:0.75rem;font-weight:700;color:var(--viola)">' + pr.done + '/' + pr.total + '</span>'
+      + (pr.going ? '<span style="font-size:0.72rem;color:#b7791f">• ' + pr.going + '</span>' : '')
+      + '<span style="font-size:0.7rem;color:var(--muted);white-space:nowrap">' + (open ? 'tap to close ▴' : 'tap to open ▾') + '</span></div>'
+      + '<div style="height:6px;background:#eee"><div style="height:6px;width:' + pct + '%;background:var(--viola)"></div></div>';
+    if (open) {
+      html += '<div style="padding:8px 12px 10px">'
+        + '<div style="font-size:0.68rem;color:var(--muted);margin:2px 0 6px">Tap once: <b style="color:#e67e22">working on it</b> · twice: <b style="color:var(--viola)">done</b></div>'
+        + parsed.sections.map(function(sec) {
+            const secDone = sec.items.filter(function(it){ return bookTickLevel((entry.ticks || {})[sec.title + '|' + it]) === 2; }).length;
+            return '<div style="margin-top:10px">'
+              + '<div style="font-size:0.82rem;font-weight:700;color:var(--deep);display:flex;justify-content:space-between;border-bottom:1.5px solid var(--warm);padding-bottom:3px">' + esc(sec.title) + '<span style="font-weight:400;font-size:0.72rem;color:var(--muted)">' + secDone + '/' + sec.items.length + '</span></div>'
+              + sec.notes.map(function(n){ return '<div style="font-size:0.7rem;color:var(--muted);margin-top:2px">' + esc(n) + '</div>'; }).join('')
+              + '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:4px 12px;margin-top:6px">'
+              + sec.items.map(function(it) {
+                  const k = sec.title + '|' + it, lv = bookTickLevel((entry.ticks || {})[k]), st = BOOK_TICK_STYLE[lv];
+                  return '<button type="button" onclick="tickExamScale(\'' + s.id + '\',' + ei + ',\'' + escJs(k) + '\')" title="' + st.label + '" style="display:flex;align-items:center;gap:8px;text-align:left;background:' + st.rowBg + ';border:none;border-radius:8px;padding:5px 6px;cursor:pointer;font-family:\'Special Elite\',cursive;color:var(--ink)">'
+                    + '<span style="flex:0 0 auto;width:22px;height:22px;border-radius:6px;border:2px solid ' + st.border + ';background:' + (lv ? st.bg : '#fff') + ';color:' + st.fg + ';font-size:0.8rem;font-weight:700;display:flex;align-items:center;justify-content:center">' + st.mark + '</span>'
+                    + '<span style="font-size:0.84rem;line-height:1.25">' + esc(it) + '</span></button>';
+                }).join('')
+              + '</div></div>';
+          }).join('')
+        + '<div style="text-align:right;margin-top:10px"><button onclick="removeExamFromPupil(\'' + s.id + '\',' + ei + ')" style="background:none;border:none;color:var(--muted);font-family:\'Special Elite\',cursive;font-size:0.74rem;text-decoration:underline;cursor:pointer">Take this list off ' + esc(s.name) + '</button></div>'
+        + '</div>';
+    }
+    html += '</div>';
+  });
+  if (!mine.length) html += '<div style="font-size:0.8rem;color:var(--muted);font-style:italic;margin-bottom:8px">No exam scale lists yet for ' + esc(s.name) + '.</div>';
+  html += '<div style="display:flex;gap:8px;flex-wrap:wrap">'
+    + (available.length ? '<select onchange="if(this.value){addExamToPupil(\'' + s.id + '\',this.value)}" style="flex:1;min-width:180px;min-height:42px;padding:8px 10px;border:1.5px solid var(--violin);border-radius:10px;font-family:\'Special Elite\',cursive;font-size:0.85rem;background:#fff;color:var(--ink)"><option value="">＋ Add an exam list…</option>'
+        + available.map(function(l){ return '<option value="' + l.id + '">' + esc(l.name) + '</option>'; }).join('') + '</select>' : '')
+    + '<button onclick="openExamListModal(\'' + s.id + '\')" style="background:none;border:1.5px dashed var(--violin);color:var(--violin);border-radius:10px;padding:8px 14px;font-family:\'Special Elite\',cursive;font-size:0.85rem;cursor:pointer">📋 Paste or edit lists</button>'
+    + '</div>';
+  return html;
+}
+function refreshExamScales(id) {
+  const s = getStudent(id); const el = document.getElementById('exam-scales-' + id);
+  if (s && el) el.innerHTML = examScalesHTML(s);
+}
+function addExamToPupil(id, listId) {
+  const s = getStudent(id); if (!s) return;
+  if (!s.examScales) s.examScales = [];
+  if (!s.examScales.some(function(e){ return e.listId === listId; })) s.examScales.push({ listId: listId, ticks: {} });
+  save(); refreshExamScales(id);
+}
+function removeExamFromPupil(id, ei) {
+  const s = getStudent(id); if (!s || !s.examScales || !s.examScales[ei]) return;
+  const list = examList(s.examScales[ei].listId);
+  if (!confirm('Take ' + (list ? '“' + list.name + '”' : 'this list') + ' off ' + s.name + '? Their ticks for it will be lost.')) return;
+  s.examScales.splice(ei, 1); save(); refreshExamScales(id);
+}
+function tickExamScale(id, ei, key) {
+  const s = getStudent(id); if (!s || !s.examScales || !s.examScales[ei]) return;
+  const t = s.examScales[ei].ticks = s.examScales[ei].ticks || {};
+  const next = bookTickNext(t[key]);
+  if (next) t[key] = next; else delete t[key];
+  save(); refreshExamScales(id);
+}
+// Paste / edit / delete lists (shared by all pupils)
+let examModalPupil = null, examEditId = null;
+function openExamListModal(pupilId) {
+  examModalPupil = pupilId; examEditId = null;
+  document.getElementById('exam-list-name').value = '';
+  document.getElementById('exam-list-text').value = '';
+  renderExamListManager(); examPreview();
+  document.getElementById('exam-list-modal').classList.add('open');
+}
+function closeExamListModal() { document.getElementById('exam-list-modal').classList.remove('open'); }
+function renderExamListManager() {
+  const el = document.getElementById('exam-list-saved'); if (!el) return;
+  el.innerHTML = examScaleLists.length ? examScaleLists.map(function(l) {
+      const n = examItemKeys(l).length, used = students.filter(function(s){ return (s.examScales || []).some(function(e){ return e.listId === l.id; }); }).length;
+      return '<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px dashed var(--warm)">'
+        + '<span style="flex:1;font-size:0.85rem">🎓 ' + esc(l.name) + ' <span style="color:var(--muted);font-size:0.72rem">' + n + ' scales' + (used ? ' · ' + used + ' pupil' + (used === 1 ? '' : 's') : '') + '</span></span>'
+        + '<button onclick="editExamList(\'' + l.id + '\')" style="background:none;border:1.5px solid var(--warm);border-radius:8px;padding:3px 10px;font-family:\'Special Elite\',cursive;font-size:0.75rem;cursor:pointer">Edit</button>'
+        + '<button onclick="deleteExamList(\'' + l.id + '\')" style="background:none;border:none;color:#c0392b;font-size:1rem;cursor:pointer" title="Delete list">×</button></div>';
+    }).join('') : '<div style="font-size:0.8rem;color:var(--muted);font-style:italic">No lists saved yet.</div>';
+  document.getElementById('exam-list-save').textContent = examEditId ? 'Save changes' : 'Save list';
+}
+function editExamList(id) {
+  const l = examList(id); if (!l) return;
+  examEditId = id;
+  document.getElementById('exam-list-name').value = l.name;
+  document.getElementById('exam-list-text').value = l.text;
+  renderExamListManager(); examPreview();
+}
+function deleteExamList(id) {
+  const l = examList(id); if (!l) return;
+  const used = students.filter(function(s){ return (s.examScales || []).some(function(e){ return e.listId === id; }); });
+  if (!confirm('Delete “' + l.name + '”?' + (used.length ? '\n\nIt will be taken off ' + used.length + ' pupil' + (used.length === 1 ? '' : 's') + ' and their ticks for it lost.' : ''))) return;
+  examScaleLists = examScaleLists.filter(function(x){ return x.id !== id; });
+  used.forEach(function(s){ s.examScales = s.examScales.filter(function(e){ return e.listId !== id; }); });
+  saveExamLists(); save();
+  if (examEditId === id) { examEditId = null; document.getElementById('exam-list-name').value = ''; document.getElementById('exam-list-text').value = ''; }
+  renderExamListManager(); examPreview();
+  if (examModalPupil) refreshExamScales(examModalPupil);
+}
+function examPreview() {
+  const box = document.getElementById('exam-list-preview'); if (!box) return;
+  const p = parseExamScales(document.getElementById('exam-list-text').value);
+  const nameEl = document.getElementById('exam-list-name');
+  if (p.title && !nameEl.value.trim()) nameEl.placeholder = p.title;
+  const n = p.sections.reduce(function(t, s){ return t + s.items.length; }, 0);
+  box.innerHTML = n ? '✓ Found <b>' + n + '</b> scales in ' + p.sections.length + ' section' + (p.sections.length === 1 ? '' : 's') + ': ' + p.sections.map(function(s){ return esc(s.title) + ' (' + s.items.length + ')'; }).join(', ')
+    : 'Paste the list: section headings on their own line, each scale starting with “- ”.';
+}
+function saveExamListFromModal() {
+  const text = document.getElementById('exam-list-text').value;
+  const p = parseExamScales(text);
+  const name = document.getElementById('exam-list-name').value.trim() || p.title || 'Exam scales';
+  if (!p.sections.length) { alert('No scales found. Put each scale on its own line starting with “- ”.'); return; }
+  if (examEditId) {
+    const l = examList(examEditId);
+    // keep pupils' ticks for scales whose wording didn't change
+    if (l) { l.name = name; l.text = text; }
+  } else {
+    const id = 'ex' + Date.now().toString(36);
+    examScaleLists.push({ id: id, name: name, text: text });
+    if (examModalPupil) { const s = getStudent(examModalPupil); if (s) { if (!s.examScales) s.examScales = []; s.examScales.push({ listId: id, ticks: {} }); save(); } }
+  }
+  examScaleLists.sort(function(a, b){ return a.name.localeCompare(b.name); });
+  saveExamLists();
+  closeExamListModal();
+  if (examModalPupil) refreshExamScales(examModalPupil);
+}
+
 function showTechniqueSection(pupilId, name) {
   document.querySelectorAll('#technique-panels-' + pupilId + ' .technique-panel').forEach(function(p) {
     p.style.display = (p.id === 'tech-panel-' + name) ? 'block' : 'none';
@@ -16075,6 +16277,7 @@ function backupData() {
     studio_study_book_bank: localStorage.getItem('studio_study_book_bank') || '[]',
     studio_method_book_bank: localStorage.getItem('studio_method_book_bank') || '[]',
     studio_album_bank:    localStorage.getItem('studio_album_bank')    || '[]',
+    studio_exam_scales:   localStorage.getItem('studio_exam_scales')   || '[]',
     studio_rates:         localStorage.getItem('studio_rates')         || '{}',
     studio_billing_paid:  localStorage.getItem('studio_billing_paid')  || '{}',
     studio_invoice_settings: localStorage.getItem('studio_invoice_settings') || '',
@@ -16119,7 +16322,9 @@ function restoreData(event) {
         'studio_tech_categories','studio_custom_tech_cats','studio_lending_log','studio_speech_replacements','studio_video_links','studio_video_cats_removed','studio_video_teachers','studio_hidden_pieces','studio_hidden_piece_cats',
         'studio_one_off_moves','studio_waiting_list','studio_daily_notes',
         'studio_term','studio_term_dates','studio_eod','studio_skipped_weeks','studio_schoolyear_bumped','studio_idea_boards','studio_idea_current','studio_extra_lessons','studio_technique_defaults','studio_technique_sets','studio_study_book_bank','studio_method_book_bank','studio_album_bank','studio_rates','studio_billing_paid','studio_invoice_settings','studio_invoice_nos','studio_invoice_extras','studio_invoice_sent','studio_income_log','studio_invoice_thanks','studio_other_income','studio_theme','studio_violaness_sheets','studio_violaness_cats','studio_cal_url','studio_dark_mode_REMOVED'];
+      keys.push('studio_exam_scales');
       keys.forEach(k => { if (payload[k] !== undefined && payload[k] !== '') localStorage.setItem(k, payload[k]); });
+      try { examScaleLists = JSON.parse(localStorage.getItem('studio_exam_scales') || '[]'); } catch (e) {}
 
       // Reload state
       students        = JSON.parse(localStorage.getItem('studio_students')         || '[]');
