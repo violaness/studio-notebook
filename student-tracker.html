@@ -1129,7 +1129,6 @@ snApplyTheme();
       <select id="lib-cat-filter" onchange="renderLibPieces()" style="flex:1">
         <option value="">All categories</option>
         <option value="My Library">My Library</option>
-        <option value="Scalability">Scalability</option>
         <option value="Technique">Technique</option>
         <option value="Studies - Viola">Studies - Viola</option>
         <option value="Studies - Violin">Studies - Violin</option>
@@ -1696,7 +1695,6 @@ snApplyTheme();
       <select id="piece-cat-filter" onchange="filterPieceDB()" style="width:auto">
         <option value="">All categories</option>
         <option value="My Library">My Library</option>
-        <option value="Scalability">Scalability</option>
         <option value="Scales & Exercises">Scales & Exercises</option>
         <option value="Technique">Technique</option>
         <option value="Studies - Viola">Studies - Viola</option>
@@ -2201,7 +2199,6 @@ snApplyTheme();
       <label class="field-label">Main category</label>
       <select id="edit-lib-piece-cat" onchange="editCatChanged(this.value)">
         <option value="My Library">My Library</option>
-        <option value="Scalability">Scalability</option>
         <option value="Technique">Technique</option>
         <option value="Studies - Viola">Studies - Viola</option>
         <option value="Studies - Violin">Studies - Violin</option>
@@ -2273,7 +2270,7 @@ snApplyTheme();
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <div class="field-group" style="flex:1;min-width:120px"><label class="field-label" for="exam-list-board">Board</label>
-        <select id="exam-list-board"><option value="ABRSM">ABRSM</option><option value="Trinity">Trinity</option><option value="Other">Other</option></select></div>
+        <select id="exam-list-board" onchange="examBoardChange(this)"></select></div>
       <div class="field-group" style="flex:1;min-width:120px"><label class="field-label" for="exam-list-instr">Instrument</label>
         <select id="exam-list-instr"><option value="violin">Violin</option><option value="viola">Viola</option><option value="both">Both</option></select></div>
       <div class="field-group" style="flex:0 0 90px"><label class="field-label" for="exam-list-grade">Grade</label>
@@ -2586,7 +2583,7 @@ const SPEECH_MUSIC_WORDS = [
   ['leg auto', 'legato'], ['stack auto', 'staccato'], ['speak auto', 'spiccato'], ['spica to', 'spiccato'],
   ['day tash', 'détaché'], ['detache', 'détaché'], ['marty lay', 'martelé'], ['martele', 'martelé'],
   ['coal leg no', 'col legno'], ['resin', 'rosin'], ['see string', 'C string'],
-  ['viola ness', 'Violaness'], ['viola nest', 'Violaness'], ['scale ability', 'Scalability'],
+  ['viola ness', 'Violaness'], ['viola nest', 'Violaness'],
   ['wool fart', 'Wohlfahrt'], ['wolf art', 'Wohlfahrt'], ['kaiser', 'Kayser'], ['tele man', 'Telemann'],
   ['shev chick', 'Ševčík'], ['chef chick', 'Ševčík'], ['dank la', 'Dancla'], ['a b r s m', 'ABRSM']
 ];
@@ -5784,7 +5781,7 @@ function libKind(p) {
   // or for a whole category at once in Manage categories)
   const cats = p ? pieceCats(p).join(' | ') : '';
   if (/method/i.test(cats)) return 'method';
-  if (/stud|[ée]tude|technique|scalab|scale/i.test(cats)) return 'study';
+  if (/stud|[ée]tude|technique|scal/i.test(cats)) return 'study';
   if (/album|book/i.test(cats)) return 'album';
   return 'piece';
 }
@@ -6204,7 +6201,7 @@ function mvtTick(sid, i, idx) {
 // Each item in s.pieces is either 'tech' or 'piece'. You can move one with ⇅
 // (saved in s.pieceGroups, index-aligned with s.pieces); otherwise it's worked out
 // from the library category, the study/method book lists, or words in the title.
-const TECH_WORDS = /(stud(y|ies)|[ée]tudes?|exercis|scale|technique|technical|sevcik|ševčík|schradieck|wohlfahrt|kreutzer|kayser|mazas|dont\b|campagnoli|position|bowing|vibrato|shifting|scalability|arpeggi|caprice)/i;
+const TECH_WORDS = /(stud(y|ies)|[ée]tudes?|exercis|scal|technique|technical|sevcik|ševčík|schradieck|wohlfahrt|kreutzer|kayser|mazas|dont\b|campagnoli|position|bowing|vibrato|shifting|arpeggi|caprice)/i;
 function pieceAutoGroup(title) {
   const t = String(title || '').trim(); if (!t) return 'piece';
   const lt = t.toLowerCase();
@@ -6213,7 +6210,7 @@ function pieceAutoGroup(title) {
     if (libKind(lib) === 'study' || libKind(lib) === 'method' || libKind(lib) === 'violaness') return 'tech';
     if (libKind(lib) === 'album') return 'piece';
     const cats = pieceCats(lib).join(' ');
-    if (/technique|scalab|stud/i.test(cats)) return 'tech';
+    if (/technique|scal|stud/i.test(cats)) return 'tech';
     if (/repertoire/i.test(cats)) return 'piece';
   }
   const books = [].concat(typeof studyBookBank !== 'undefined' ? studyBookBank : [], typeof methodBookBank !== 'undefined' ? methodBookBank : []);
@@ -7473,11 +7470,6 @@ function savePieceToLibrary(studentId, idx, title) {
 
 
 const PIECE_DB = [
-  // SCALABILITY
-  { title:'Scalability - 1 octave', composer:'Violaness', grade:'Pre-Grade 1', cat:'Scalability' },
-  { title:'Scalability - 2 octave', composer:'Violaness', grade:'Grade 1-3',   cat:'Scalability' },
-  { title:'Scalability - 3 octave', composer:'Violaness', grade:'Grade 4+',    cat:'Scalability' },
-
   // TECHNIQUE
   { title:'Ultimate Shifting Exercise - Viola', composer:'Violaness', grade:'Grade 3+', cat:'Technique' },
   { title:'Ultimate Shifting Exercise - Violin', composer:'Violaness', grade:'Grade 3+', cat:'Technique' },
@@ -10775,7 +10767,7 @@ function closeLibrarySections() {
 }
 
 // Built-in categories present in both filter dropdowns by default
-const BUILTIN_CATS = ['My Library','Scalability','Technique','Studies - Viola','Studies - Violin','Repertoire - Viola','Repertoire - Violin','Beginner Repertoire - Viola','Beginner Repertoire - Violin'];
+const BUILTIN_CATS = ['My Library','Technique','Studies - Viola','Studies - Violin','Repertoire - Viola','Repertoire - Violin','Beginner Repertoire - Viola','Beginner Repertoire - Violin'];
 
 // Add any custom categories (created via "+ New category…") to both filter
 // dropdowns, so pieces filed under them can still be found/filtered.
@@ -12975,7 +12967,9 @@ function examList(id) { return examScaleLists.find(function(l){ return l.id === 
 // Board / instrument / grade: set in the paste box, or guessed from the name
 function examGuessMeta(t) {
   t = String(t || '');
-  const board = /trinity/i.test(t) ? 'Trinity' : /abrsm|associated board/i.test(t) ? 'ABRSM' : 'Other';
+  const own = (typeof examScaleLists !== 'undefined' ? examScaleLists : []).map(function(l){ return l.board; })
+    .find(function(b){ return b && !/^(ABRSM|Trinity|Other)$/.test(b) && t.toLowerCase().indexOf(b.toLowerCase()) >= 0; });
+  const board = /trinity/i.test(t) ? 'Trinity' : /abrsm|associated board/i.test(t) ? 'ABRSM' : (own || 'Other');
   const instr = /viola/i.test(t) && !/violin/i.test(t) ? 'viola' : /violin/i.test(t) && !/viola\b/i.test(t) ? 'violin' : 'both';
   const g = t.match(/grade\s*(\d+)/i) || t.match(/\b(initial)\b/i);
   return { board: board, instr: instr, grade: g ? (/initial/i.test(g[1]) ? 'Initial' : g[1]) : '' };
@@ -12984,12 +12978,31 @@ function examMeta(l) {
   const guess = examGuessMeta(l.name + ' ' + String(l.text || '').split('\n')[0]);
   return { board: l.board || guess.board, instr: l.instr || guess.instr, grade: l.grade != null && l.grade !== '' ? l.grade : guess.grade };
 }
+// Boards: ABRSM and Trinity built in, plus any you add yourself (saved with the lists on this device)
+function examBoards() {
+  const set = ['ABRSM', 'Trinity'];
+  examScaleLists.forEach(function(l){ const b = l.board; if (b && b !== 'Other' && set.indexOf(b) === -1) set.push(b); });
+  return set.slice(0, 2).concat(set.slice(2).sort(function(a, b){ return a.localeCompare(b); })).concat(['Other']);
+}
+function fillExamBoardSelect(val) {
+  const sel = document.getElementById('exam-list-board'); if (!sel) return;
+  const boards = examBoards(); if (val && boards.indexOf(val) === -1) boards.splice(boards.length - 1, 0, val);
+  sel.innerHTML = boards.map(function(b){ return '<option value="' + esc(b) + '">' + esc(b) + '</option>'; }).join('') + '<option value="__new__">＋ New board…</option>';
+  sel.value = val || 'ABRSM';
+}
+function examBoardChange(sel) {
+  examMetaTouched = true;
+  if (sel.value !== '__new__') return;
+  const name = (prompt('Name of the board or syllabus:') || '').trim();
+  fillExamBoardSelect(name || 'ABRSM');
+}
 function examGradeNum(g) { return /initial/i.test(g) ? 0 : (parseFloat(g) || 99); }
 function examSorted(lists) {
-  const bo = { ABRSM: 0, Trinity: 1, Other: 2 }, io = { violin: 0, viola: 1, both: 2 };
+  const io = { violin: 0, viola: 1, both: 2 };
+  const bo = function(b){ return b === 'ABRSM' ? '0' : b === 'Trinity' ? '1' : b === 'Other' ? '3' : '2' + b.toLowerCase(); };
   return lists.slice().sort(function(a, b) {
     const A = examMeta(a), B = examMeta(b);
-    return (bo[A.board] - bo[B.board]) || (io[A.instr] - io[B.instr]) || (examGradeNum(A.grade) - examGradeNum(B.grade)) || a.name.localeCompare(b.name);
+    return (bo(A.board) < bo(B.board) ? -1 : bo(A.board) > bo(B.board) ? 1 : 0) || (io[A.instr] - io[B.instr]) || (examGradeNum(A.grade) - examGradeNum(B.grade)) || a.name.localeCompare(b.name);
   });
 }
 let examLibFilter = { instr: '', board: '' };
@@ -13095,7 +13108,7 @@ function openExamListModal(pupilId) {
   document.getElementById('exam-list-grade').value = '';
   examMetaTouched = false;
   const ps = pupilId ? getStudent(pupilId) : null;
-  document.getElementById('exam-list-board').value = 'ABRSM';
+  fillExamBoardSelect('ABRSM');
   document.getElementById('exam-list-instr').value = ps && (ps.instrument === 'viola' || ps.instrument === 'violin') ? ps.instrument : 'violin';
   document.getElementById('exam-list-save').textContent = 'Save list';
   examPreview();
@@ -13112,7 +13125,8 @@ function renderExamListManager() {
       return '<button onclick="examLibFilter.' + kind + '=\'' + val + '\';renderExamListManager()" style="padding:5px 12px;border-radius:999px;cursor:pointer;font-family:\'Special Elite\',cursive;font-size:0.78rem;border:1.5px solid var(--violin);background:' + (on ? 'var(--violin)' : '#fff') + ';color:' + (on ? '#fff' : 'var(--violin)') + '">' + label + '</button>';
     };
     fl.innerHTML = chip('instr', '', 'All') + chip('instr', 'violin', 'Violin') + chip('instr', 'viola', 'Viola')
-      + '<span style="width:10px"></span>' + chip('board', '', 'All boards') + chip('board', 'ABRSM', 'ABRSM') + chip('board', 'Trinity', 'Trinity');
+      + '<span style="width:10px"></span>' + chip('board', '', 'All boards')
+      + examBoards().filter(function(b){ return b !== 'Other' || examScaleLists.some(function(l){ return examMeta(l).board === 'Other'; }); }).map(function(b){ return chip('board', escJs(b), esc(b)); }).join('');
   }
   const shown = examSorted(examScaleLists).filter(function(l) {
     const m = examMeta(l);
@@ -13140,7 +13154,7 @@ function editExamList(id) {
   const m = examMeta(l);
   document.getElementById('exam-list-name').value = l.name;
   document.getElementById('exam-list-text').value = l.text;
-  document.getElementById('exam-list-board').value = m.board;
+  fillExamBoardSelect(m.board);
   document.getElementById('exam-list-instr').value = m.instr;
   document.getElementById('exam-list-grade').value = m.grade;
   document.getElementById('exam-list-save').textContent = 'Save changes';
@@ -13165,7 +13179,7 @@ function examPreview() {
   // Fill in board / instrument / grade from what was pasted (until you change them)
   if (!examMetaTouched) {
     const g = examGuessMeta((nameEl.value || p.title || '') + ' ' + String(document.getElementById('exam-list-text').value).split('\n')[0]);
-    if (g.board !== 'Other') document.getElementById('exam-list-board').value = g.board;
+    if (g.board !== 'Other') fillExamBoardSelect(g.board);
     if (g.instr !== 'both') document.getElementById('exam-list-instr').value = g.instr;
     if (g.grade) document.getElementById('exam-list-grade').value = g.grade;
   }
@@ -13178,7 +13192,8 @@ function saveExamListFromModal() {
   const p = parseExamScales(text);
   const name = document.getElementById('exam-list-name').value.trim() || p.title || 'Exam scales';
   if (!p.sections.length) { alert('No scales found. Put each scale on its own line starting with “- ”.'); return; }
-  const meta = { board: document.getElementById('exam-list-board').value, instr: document.getElementById('exam-list-instr').value, grade: document.getElementById('exam-list-grade').value.trim() };
+  const bSel = document.getElementById('exam-list-board').value;
+  const meta = { board: bSel === '__new__' ? 'Other' : bSel, instr: document.getElementById('exam-list-instr').value, grade: document.getElementById('exam-list-grade').value.trim() };
   if (examEditId) {
     const l = examList(examEditId);
     // keep pupils' ticks for scales whose wording didn't change
