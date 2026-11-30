@@ -6387,7 +6387,7 @@ function examWorkingHTML(s) {
   const going = [], done = [];
   (s.examScales || []).forEach(function(entry, ei) {
     const list = examList(entry.listId); if (!list) return;
-    const m = examMeta(list), short = m.board + (m.grade ? ' G' + m.grade : '');
+    const m = examMeta(list), short = m.board === 'Other' ? list.name : m.board + (m.grade ? ' G' + m.grade : '');
     parseExamScales(list.text).sections.forEach(function(sec) {
       sec.items.forEach(function(it) {
         const k = sec.title + '|' + it, lv = bookTickLevel((entry.ticks || {})[k]);
