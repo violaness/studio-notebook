@@ -4280,7 +4280,6 @@ function renderDetail(s, preserveTab = false) {
       <section class="admin-panel technique-panel" id="tech-panel-scales" style="display:none">
         <div class="admin-panel-head"><span>🎼 Scale checklist</span><button class="admin-panel-close" onclick="closeTechniqueSections('${s.id}')">✕ Close</button></div>
         <div style="background:#f3fafc;border:1.5px solid #b9e2ee;border-radius:12px;padding:10px 12px;margin-bottom:14px">
-          <div style="font-size:0.85rem;font-weight:700;color:var(--violin);margin-bottom:8px">🎓 Exam scales</div>
           <div id="exam-scales-${s.id}">${examScalesHTML(s)}</div>
         </div>
         <div id="scales-list-${s.id}">${scalesHTML(s)}</div>
@@ -13043,11 +13042,13 @@ function examScalesHTML(s) {
       + '<div style="height:6px;background:#eee"><div style="height:6px;width:' + pct + '%;background:var(--viola)"></div></div>';
     if (open) {
       html += '<div style="padding:8px 12px 10px">'
-        + '<div style="font-size:0.68rem;color:var(--muted);margin:2px 0 6px">Tap once: <b style="color:#e67e22">working on it</b> · twice: <b style="color:var(--viola)">done</b></div>'
-        + parsed.sections.map(function(sec) {
+        + '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:2px 0 6px"><span style="font-size:0.68rem;color:var(--muted)">Tap once: <b style="color:#e67e22">working on it</b> · twice: <b style="color:var(--viola)">done</b></span>'
+        + examAllBtn(s, ei, -1, examItemKeys(list), entry.ticks || {}, 'Whole list') + '</div>'
+        + parsed.sections.map(function(sec, si) {
             const secDone = sec.items.filter(function(it){ return bookTickLevel((entry.ticks || {})[sec.title + '|' + it]) === 2; }).length;
             return '<div style="margin-top:10px">'
-              + '<div style="font-size:0.82rem;font-weight:700;color:var(--deep);display:flex;justify-content:space-between;border-bottom:1.5px solid var(--warm);padding-bottom:3px">' + esc(sec.title) + '<span style="font-weight:400;font-size:0.72rem;color:var(--muted)">' + secDone + '/' + sec.items.length + '</span></div>'
+              + '<div style="font-size:0.82rem;font-weight:700;color:var(--deep);display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1.5px solid var(--warm);padding-bottom:3px"><span>' + esc(sec.title) + '</span><span style="display:flex;align-items:center;gap:8px"><span style="font-weight:400;font-size:0.72rem;color:var(--muted)">' + secDone + '/' + sec.items.length + '</span>'
+                + examAllBtn(s, ei, si, sec.items.map(function(it){ return sec.title + '|' + it; }), entry.ticks || {}, 'All') + '</span></div>'
               + sec.notes.map(function(n){ return '<div style="font-size:0.7rem;color:var(--muted);margin-top:2px">' + esc(n) + '</div>'; }).join('')
               + '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:4px 12px;margin-top:6px">'
               + sec.items.map(function(it) {
@@ -13063,8 +13064,30 @@ function examScalesHTML(s) {
     }
     html += '</div>';
   });
-  if (!mine.length) html += '<div style="font-size:0.8rem;color:var(--muted);font-style:italic;margin-bottom:8px">No exam scale lists yet for ' + esc(s.name) + '.</div>';
-  // Their instrument's lists first, grouped by board and in grade order
+  if (!mine.length) html += '<div style="font-size:0.8rem;color:var(--muted);font-style:italic;margin-bottom:8px">No scale lists yet for ' + esc(s.name) + '.</div>';
+  html += (available.length ? '<input type="search" id="exam-pick-search-' + s.id + '" oninput="examPickSearch(\'' + s.id + '\')" placeholder="🔍 Search lists, e.g. gr 5 or two oct" autocomplete="off" style="width:100%;box-sizing:border-box;min-height:40px;padding:8px 12px;margin-bottom:8px;border:1.5px solid var(--violin);border-radius:10px;font-family:\'Special Elite\',cursive;font-size:0.85rem;background:#fff;color:var(--ink)">' : '')
+    + '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'
+    + (available.length ? '<select id="exam-pick-' + s.id + '" onchange="if(this.value){addExamToPupil(\'' + s.id + '\',this.value)}" style="flex:1;min-width:180px;min-height:42px;padding:8px 10px;border:1.5px solid var(--violin);border-radius:10px;font-family:\'Special Elite\',cursive;font-size:0.85rem;background:#fff;color:var(--ink)">'
+        + examPickOptions(s, '') + '</select>' : '')
+    + '<button onclick="showView(\'library\');showLibrarySection(\'examscales\')" style="background:none;border:none;color:var(--violin);font-family:\'Special Elite\',cursive;font-size:0.78rem;text-decoration:underline;cursor:pointer">🎓 Add or edit lists in the Library →</button>'
+    + '</div>';
+  return html;
+}
+// Options for the pupil-page "Add an exam list" picker. Their instrument's lists
+// first, grouped by board and in grade order. q narrows it: every word typed must
+// appear in the list's name, board, instrument or grade ("gr 5", "two oct", "2 oct").
+function examPickOptions(s, q) {
+  const mine = (s.examScales || []).filter(function(e){ return examList(e.listId); });
+  // "2 oct" and "stage 2" are kept together so the 2 doesn't match anything else
+  const words = String(q || '').toLowerCase().replace(/\b(\d)\s*oct\w*/g, '$1oct').replace(/\bstage\s*(\d)/g, 'stage$1').split(/\s+/).filter(Boolean);
+  const available = examScaleLists.filter(function(l) {
+    if (mine.some(function(e){ return e.listId === l.id; })) return false;
+    if (!words.length) return true;
+    const m = examMeta(l), oc = examOctaves(l.name), st = examStage(l.name);
+    const hay = (l.name + ' ' + m.board + ' ' + m.instr + ' grade ' + m.grade + ' g' + m.grade
+      + (oc !== 99 ? ' ' + oc + 'oct' : '') + (st ? ' stage' + st : '')).toLowerCase();
+    return words.every(function(w){ return hay.indexOf(w) >= 0; });
+  });
   const fits = function(l){ const m = examMeta(l); return m.instr === 'both' || m.instr === s.instrument; };
   const groupOpts = function(lists) {
     let out = '', last = '';
@@ -13076,12 +13099,14 @@ function examScalesHTML(s) {
     return out + (last ? '</optgroup>' : '');
   };
   const mineFit = available.filter(fits), other = available.filter(function(l){ return !fits(l); });
-  html += '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'
-    + (available.length ? '<select onchange="if(this.value){addExamToPupil(\'' + s.id + '\',this.value)}" style="flex:1;min-width:180px;min-height:42px;padding:8px 10px;border:1.5px solid var(--violin);border-radius:10px;font-family:\'Special Elite\',cursive;font-size:0.85rem;background:#fff;color:var(--ink)"><option value="">＋ Add an exam list…</option>'
-        + groupOpts(mineFit) + (other.length ? groupOpts(other) : '') + '</select>' : '')
-    + '<button onclick="showView(\'library\');showLibrarySection(\'examscales\')" style="background:none;border:none;color:var(--violin);font-family:\'Special Elite\',cursive;font-size:0.78rem;text-decoration:underline;cursor:pointer">🎓 Add or edit lists in the Library →</button>'
-    + '</div>';
-  return html;
+  const first = !words.length ? '＋ Add a scale list…'
+    : available.length ? '＋ ' + available.length + ' match' + (available.length === 1 ? '' : 'es') + ', tap to choose…'
+    : 'Nothing matches, try fewer words';
+  return '<option value="">' + esc(first) + '</option>' + groupOpts(mineFit) + (other.length ? groupOpts(other) : '');
+}
+function examPickSearch(id) {
+  const s = getStudent(id), inp = document.getElementById('exam-pick-search-' + id), sel = document.getElementById('exam-pick-' + id);
+  if (s && inp && sel) sel.innerHTML = examPickOptions(s, inp.value);
 }
 function refreshExamScales(id) {
   const s = getStudent(id); const el = document.getElementById('exam-scales-' + id);
@@ -13098,6 +13123,38 @@ function removeExamFromPupil(id, ei) {
   const list = examList(s.examScales[ei].listId);
   if (!confirm('Take ' + (list ? '“' + list.name + '”' : 'this list') + ' off ' + s.name + '? Their ticks for it will be lost.')) return;
   s.examScales.splice(ei, 1); save(); refreshExamScales(id);
+}
+// "All" buttons: tick a whole key (si = section number) or the whole list (si = -1).
+// Each tap moves everything on one step, like the single boxes:
+// all working on it (orange) → all done (green) → clear. Done ones are never knocked back to orange.
+function examAllStep(keys, ticks) {
+  const min = keys.reduce(function(m, k){ return Math.min(m, bookTickLevel(ticks[k])); }, 2);
+  return keys.length ? min : 2;
+}
+function examAllBtn(s, ei, si, keys, ticks, label) {
+  const min = examAllStep(keys, ticks), st = BOOK_TICK_STYLE[min === 0 ? 1 : min === 1 ? 2 : 0];
+  const what = min === 0 ? 'mark all as working on it' : min === 1 ? 'mark all as done' : 'clear all';
+  return '<button type="button" onclick="event.stopPropagation();tickExamAll(\'' + s.id + '\',' + ei + ',' + si + ')" title="' + what + '" style="display:inline-flex;align-items:center;gap:5px;flex:0 0 auto;padding:3px 9px;border-radius:999px;border:1.5px solid ' + (min === 2 ? 'var(--muted)' : st.border) + ';background:#fff;cursor:pointer;font-family:\'Special Elite\',cursive;font-size:0.72rem;font-weight:400;color:var(--ink)">'
+    + '<span style="width:14px;height:14px;border-radius:4px;border:1.5px solid ' + st.border + ';background:' + (min === 2 ? '#fff' : st.bg) + ';color:' + st.fg + ';font-size:0.6rem;display:inline-flex;align-items:center;justify-content:center">' + (min === 2 ? '✕' : st.mark) + '</span>'
+    + esc(label) + (min === 2 ? ' · clear' : '') + '</button>';
+}
+function tickExamAll(id, ei, si) {
+  const s = getStudent(id); if (!s || !s.examScales || !s.examScales[ei]) return;
+  const list = examList(s.examScales[ei].listId); if (!list) return;
+  const secs = parseExamScales(list.text).sections;
+  const keys = si < 0 ? examItemKeys(list) : (secs[si] ? secs[si].items.map(function(it){ return secs[si].title + '|' + it; }) : []);
+  if (!keys.length) return;
+  const t = s.examScales[ei].ticks = s.examScales[ei].ticks || {};
+  const min = examAllStep(keys, t);
+  if (min === 2 && !confirm('Clear all the ticks in ' + (si < 0 ? 'this whole list' : '“' + secs[si].title + '”') + '?')) return;
+  keys.forEach(function(k) {
+    const lv = bookTickLevel(t[k]);
+    if (min === 0) { if (lv === 0) t[k] = 1; }
+    else if (min === 1) t[k] = 2;
+    else delete t[k];
+  });
+  save(); refreshExamScales(id);
+  try { refreshPiecesList(s); } catch (e) {}
 }
 function tickExamScale(id, ei, key) {
   const s = getStudent(id); if (!s || !s.examScales || !s.examScales[ei]) return;
