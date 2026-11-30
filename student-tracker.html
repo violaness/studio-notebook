@@ -3058,6 +3058,7 @@ function logPastAttendance(id, dateStr, status) {
   showMiniToast('✓ ' + s.name + ' logged');
 }
 function renderToday() {
+  syncRequestedMovesToWeek();
   const now = effectiveNow();
   const dayName = todayDayName();
   document.getElementById('today-heading').textContent =
@@ -3425,6 +3426,7 @@ setInterval(function() {
   } catch (e) {}
 }, 60000);
 function renderWeek() {
+  syncRequestedMovesToWeek();
   const todayName = todayDayName();
   const onHoliday = isHolidayWeek();
   const holidayLabel = getHolidayLabel();
@@ -4678,6 +4680,8 @@ function addRequestedMove(id) {
     note: noteEl.value.trim()
   });
   fromEl.value = ''; toEl.value = ''; timeEl.value = ''; noteEl.value = '';
+  // A move for this week shows in Today and Week straight away, not only after the app reloads
+  syncRequestedMovesToWeek();
   save(); renderDetail(s);
 
 }
@@ -4690,6 +4694,13 @@ function removeRequestedMove(id, idx) {
   // clear the auto-applied absence mark on the original date, and remove the
   // matching extra-lesson entry on the new date.
   if (mv && mv.activated) {
+    // A move within the same week was done by moving the slot: put it back
+    const om = oneOffMoves[s.id];
+    if (om && mv.toDate) {
+      const [ty2, tm2, td2] = mv.toDate.split('-').map(Number);
+      const toObj = new Date(ty2, tm2 - 1, td2);
+      if (om.week === teachingWeekKey(toObj) && om.day === DAY_NAMES[toObj.getDay()] && om.time === (mv.toTime || s.lessonTime || '')) delete oneOffMoves[s.id];
+    }
     const [fy, fm, fd] = (mv.fromDate || '').split('-').map(Number);
     if (fy && fm && fd && s.log) {
       const fromDateObj = new Date(fy, fm - 1, fd);
