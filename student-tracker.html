@@ -6381,10 +6381,11 @@ function buildPiecesHTML(s) {
 // same as on the Scale checklist.
 const examWorkingOpen = {};
 function examWorkingHTML(s) {
-  const going = [], done = [];
+  const going = [], done = [], lists = [];
   (s.examScales || []).forEach(function(entry, ei) {
     const list = examList(entry.listId); if (!list) return;
-    const m = examMeta(list), short = m.board === 'Other' ? list.name : m.board + (m.grade ? ' G' + m.grade : '');
+    lists.push(list.name);
+    const m = examMeta(list), short = m.board !== 'Other' && m.grade ? m.board + ' G' + m.grade : list.name;
     parseExamScales(list.text).sections.forEach(function(sec) {
       sec.items.forEach(function(it) {
         const k = sec.title + '|' + it, lv = bookTickLevel((entry.ticks || {})[k]);
@@ -6393,7 +6394,7 @@ function examWorkingHTML(s) {
       });
     });
   });
-  if (!going.length && !done.length) return '';
+  if (!lists.length) return '';
   const chip = function(o, lv) {
     const st = BOOK_TICK_STYLE[lv];
     return '<button type="button" onclick="tickExamScale(\'' + s.id + '\',' + o.ei + ',\'' + escJs(o.k) + '\')" title="' + esc(o.sec + ' · ' + o.list) + ' (tap to move on)"'
@@ -6404,12 +6405,14 @@ function examWorkingHTML(s) {
   const bySec = {};
   going.forEach(function(o){ (bySec[o.sec + ' · ' + o.list] = bySec[o.sec + ' · ' + o.list] || []).push(o); });
   return '<details class="wo-group wo-exam"' + (examWorkingOpen[s.id] ? ' open' : '') + ' ontoggle="examWorkingOpen[\'' + s.id + '\']=this.open">'
-    + '<summary class="wo-label" style="list-style:none;cursor:pointer"><span>🎓 Exam scales'
+    + '<summary class="wo-label" style="list-style:none;cursor:pointer"><span>🎼 Scale lists'
+    + (!going.length && !done.length ? ' <span style="font-size:0.72rem;font-weight:400;color:var(--muted);margin-left:4px">' + lists.length + ' on their page</span>' : '')
     + (going.length ? ' <span style="font-size:0.72rem;font-weight:700;background:#fff3e0;color:#b7791f;border:1.5px solid #e67e22;border-radius:999px;padding:0 8px;margin-left:4px">• ' + going.length + ' working on</span>' : '')
     + (done.length ? ' <span style="font-size:0.72rem;font-weight:700;background:var(--soft-green2);color:var(--viola);border:1.5px solid var(--viola);border-radius:999px;padding:0 8px;margin-left:4px">✓ ' + done.length + ' done</span>' : '')
     + '</span><span class="tap-hint" data-closed="tap to open" style="margin-left:auto;font-size:0.72rem;font-weight:400;color:var(--muted)"></span></summary>'
     + (going.length ? Object.keys(bySec).map(function(h){ return '<div style="font-size:0.7rem;color:var(--muted);margin:6px 0 1px">' + esc(h) + '</div><div>' + bySec[h].map(function(o){ return chip(o, 1); }).join('') + '</div>'; }).join('')
-        : '<div style="font-size:0.75rem;color:var(--muted);font-style:italic;margin:4px 0">Nothing marked as working on.</div>')
+        : '<div style="font-size:0.75rem;color:var(--muted);font-style:italic;margin:4px 0">Nothing marked as working on yet. Tap a scale in ＋ Add → 🎼 Scales, or on Repertoire → Scale checklist.</div>')
+    + '<div style="font-size:0.7rem;color:var(--muted);margin-top:6px">On their Scale checklist: ' + lists.map(esc).join(', ') + '</div>'
     + (done.length ? '<details style="margin-top:6px"><summary style="list-style:none;cursor:pointer;font-size:0.72rem;color:var(--viola)">✓ Done (' + done.length + ') <span class="tap-hint" data-closed="tap to open"></span></summary><div>' + done.map(function(o){ return chip(o, 2); }).join('') + '</div></details>' : '')
     + '</details>';
 }
@@ -15576,7 +15579,7 @@ let libPickDestMem = null;        // fallback if browser storage is unavailable
 let libPickToastTimer = null;
 
 const LIBPICK_SOURCES = [
-  { id: 'pieces',  icon: '📚', label: 'Everything',  bg: 'var(--ink)',    fg: '#fff' },
+  { id: 'pieces',  icon: '📚', label: 'All',  bg: 'var(--ink)',    fg: '#fff' },
   { id: 'onlypieces', icon: '🎶', label: 'Pieces', bg: 'var(--violin)', fg: '#fff' },
   { id: 'studies', icon: '📖', label: 'Studies', bg: 'var(--string)', fg: 'var(--ink)' },
   { id: 'methods', icon: '📘', label: 'Methods', bg: 'var(--sky)',       fg: 'var(--ink)' },
@@ -15639,9 +15642,11 @@ function renderLibPickChrome() {
   if (tabs) {
     tabs.innerHTML = LIBPICK_SOURCES.map(function(src) {
       const on = src.id === libPickSource;
-      return '<button onclick="libPickSetSource(\'' + src.id + '\')" style="display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 4px;border-radius:12px;cursor:pointer;font-family:\'Special Elite\',cursive;font-size:0.75rem;font-weight:600;'
-        + 'border:2px solid ' + src.bg + ';background:' + (on ? src.bg : 'transparent') + ';color:' + (on ? src.fg : 'var(--ink)') + ';' + (on ? 'box-shadow:0 2px 8px rgba(5,39,11,0.18)' : 'opacity:0.75') + '">'
-        + '<span style="font-size:1.15rem;line-height:1">' + src.icon + '</span>' + src.label + '</button>';
+      // All seven the same size: fixed height, label on one line and never spilling out
+      return '<button onclick="libPickSetSource(\'' + src.id + '\')" title="' + src.label + '" style="min-width:0;height:58px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:6px 2px;border-radius:12px;cursor:pointer;font-family:\'Special Elite\',cursive;font-size:0.7rem;font-weight:600;'
+        + 'border:2px solid ' + src.bg + ';background:' + (on ? src.bg : '#fff') + ';color:' + (on ? src.fg : 'var(--ink)') + ';' + (on ? 'box-shadow:0 2px 8px rgba(5,39,11,0.18)' : '') + '">'
+        + '<span style="font-size:1.1rem;line-height:1;' + (on ? 'background:rgba(255,255,255,0.9);border-radius:7px;padding:2px 5px' : 'padding:2px 0') + '">' + src.icon + '</span>'
+        + '<span style="display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + src.label + '</span></button>';
     }).join('');
   }
   const ip = document.getElementById('libpick-instr');
@@ -15918,7 +15923,7 @@ function renderLibPickScales(search) {
       + '<span style="font-size:0.75rem;color:var(--muted);display:inline-block;transform:rotate(' + (open ? '90' : '0') + 'deg);transition:transform 0.15s">▶</span>'
       + '<span style="flex:1"><span style="display:block;font-size:0.9rem;font-weight:600">' + esc(l.name) + '</span>'
       + '<span style="display:block;font-size:0.75rem;color:var(--muted)">' + [m.grade ? (/^\d/.test(m.grade) ? 'Grade ' + m.grade : m.grade) : '', '🎼 ' + n + ' scale' + (n === 1 ? '' : 's')].filter(Boolean).map(esc).join(' · ')
-      + (entry ? ' · <span style="color:var(--viola)">✓ on their page</span>' : '') + '</span></span></button>'
+      + (entry ? ' · <span style="color:var(--viola)">✓ on their Scale checklist</span>' : '') + '</span></span></button>'
       + (entry ? '' : '<button onclick="libPickAddScaleList(\'' + l.id + '\')" title="Put this list on their Scale checklist" style="background:var(--viola);color:#fff;border:none;border-radius:8px;padding:6px 10px;font-family:\'Special Elite\',cursive;font-size:0.72rem;cursor:pointer;white-space:nowrap">＋ List</button>')
       + '</div>';
     if (open) {
