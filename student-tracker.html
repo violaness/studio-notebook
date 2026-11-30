@@ -1684,7 +1684,7 @@ snApplyTheme();
   <div class="modal" style="max-width:520px;max-height:88vh;display:flex;flex-direction:column">
     <h2 style="margin-bottom:12px">Add from library</h2>
     <!-- Which library to pick from (chunky tabs) -->
-    <div id="libpick-tabs" style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;margin-bottom:10px"></div>
+    <div id="libpick-tabs" style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-bottom:10px"></div>
     <!-- Where the line goes -->
     <div style="display:flex;align-items:center;gap:6px;margin-bottom:10px">
       <span style="font-size:0.72rem;color:var(--muted);white-space:nowrap">Add to:</span>
@@ -15581,7 +15581,8 @@ const LIBPICK_SOURCES = [
   { id: 'studies', icon: '📖', label: 'Studies', bg: 'var(--string)', fg: 'var(--ink)' },
   { id: 'methods', icon: '📘', label: 'Methods', bg: 'var(--sky)',       fg: 'var(--ink)' },
   { id: 'albums',  icon: '🎵', label: 'Albums',  bg: 'var(--viola)',  fg: '#fff' },
-  { id: 'violaness', icon: '🎻', label: 'Violaness', bg: 'var(--deep)',   fg: '#fff' }
+  { id: 'violaness', icon: '🎻', label: 'Violaness', bg: 'var(--deep)',   fg: '#fff' },
+  { id: 'scales', icon: '🎼', label: 'Scales', bg: '#29789E', fg: '#fff' }
 ];
 
 function libPickGetDest() {
@@ -15659,11 +15660,12 @@ function renderLibPickChrome() {
   const cat = document.getElementById('piece-cat-filter');
   if (cat) cat.style.display = (libPickSource === 'pieces' || libPickSource === 'onlypieces' || libPickSource === 'violaness') ? '' : 'none';
   const search = document.getElementById('piece-search');
-  if (search) search.placeholder = (libPickSource === 'pieces' || libPickSource === 'onlypieces') ? 'Search pieces…' : libPickSource === 'violaness' ? 'Search your sheets…' : 'Search books…';
+  if (search) search.placeholder = (libPickSource === 'pieces' || libPickSource === 'onlypieces') ? 'Search pieces…' : libPickSource === 'violaness' ? 'Search your sheets…' : libPickSource === 'scales' ? 'Search scale lists or scales…' : 'Search books…';
 }
 
 function filterPieceDB() {
   const search = document.getElementById('piece-search').value.toLowerCase();
+  if (libPickSource === 'scales') { renderLibPickScales(search); return; }
   if (libPickSource !== 'pieces' && libPickSource !== 'onlypieces' && libPickSource !== 'violaness') { renderLibPickBooks(search); return; }
   const cat = document.getElementById('piece-cat-filter').value;
   const allPieces = visibleLibraryPieces().filter(p => libPickSource === 'onlypieces' ? libKind(p) === 'piece' : libPickSource === 'violaness' ? libKind(p) === 'violaness' : true)
@@ -15872,6 +15874,128 @@ function libPickUndoLast() {
   if (listEl) { listEl.innerHTML = buildPiecesHTML(s); listEl.querySelectorAll('.piece-name').forEach(growTick); }
   const ta = document.getElementById('nextlesson-' + s.id); if (ta) ta.value = s.nextLesson || '';
   refreshBookLists(s);
+  if (u.snap.examScales !== undefined || 'examScales' in u.snap) {
+    try { refreshExamScales(s.id); } catch (e) {}
+    try { refreshPiecesList(s); } catch (e) {}
+    if (libPickSource === 'scales') filterPieceDB();
+  }
+}
+// 🎼 Scales tab: the scale lists. Tap a scale to add it (Working On = it's ticked
+// orange "working on it" on the pupil's list; Today's plan = a line in the plan).
+// ＋ All beside a key does every scale in that key; ＋ List puts the list on their page.
+function libPickScaleMatches(l, words) {
+  if (!words.length) return true;
+  const m = examMeta(l);
+  const all = (l.name + ' ' + m.board + ' ' + m.instr + ' grade ' + m.grade + ' ' + examItemKeys(l).join(' ')).toLowerCase();
+  return words.every(function(w){ return all.indexOf(w) >= 0; });
+}
+function renderLibPickScales(search) {
+  const list = document.getElementById('piece-db-list'); if (!list) return;
+  const s = getStudent(pieceDBStudentId);
+  const words = String(search || '').toLowerCase().split(/\s+/).filter(Boolean);
+  const shown = examSorted(examScaleLists).filter(function(l) {
+    const m = examMeta(l);
+    if (libPickInstr && m.instr !== 'both' && m.instr !== libPickInstr) return false;
+    return libPickScaleMatches(l, words);
+  });
+  if (!shown.length) {
+    list.innerHTML = '<p style="color:var(--muted);font-size:0.85rem;text-align:center;padding:20px;line-height:1.5">'
+      + (words.length ? 'No results' : examScaleLists.length && libPickInstr ? 'No ' + libPickInstr + ' scale lists yet. Tap Both to see them all.' : 'No scale lists yet. Add them in Library → 🎼 Scales.') + '</p>';
+    return;
+  }
+  let last = '';
+  list.innerHTML = shown.map(function(l) {
+    const m = examMeta(l), n = examItemKeys(l).length;
+    const entry = s ? (s.examScales || []).find(function(e){ return e.listId === l.id; }) : null;
+    const ticks = (entry && entry.ticks) || {};
+    const open = libPickOpenBook === 'sc:' + l.id;
+    const group = m.board + ' - ' + (m.instr === 'both' ? 'Violin & viola' : m.instr.charAt(0).toUpperCase() + m.instr.slice(1));
+    let html = group !== last ? '<div style="font-size:0.68rem;font-weight:800;color:var(--muted);padding:6px 0;border-bottom:1px solid var(--warm);margin:' + (last ? '14px' : '0') + ' 0 6px">' + esc(group) + '</div>' : '';
+    last = group;
+    html += '<div style="border:1.5px solid ' + (open ? 'var(--viola)' : 'var(--warm)') + ';border-radius:10px;margin-bottom:6px;overflow:hidden">'
+      + '<div style="display:flex;align-items:center;gap:8px;padding:8px 10px;background:' + (open ? '#f4faef' : 'transparent') + '">'
+      + '<button onclick="libPickToggleBook(\'sc:' + l.id + '\')" style="flex:1;text-align:left;background:none;border:none;font-family:\'Special Elite\',cursive;cursor:pointer;padding:2px 0;display:flex;align-items:center;gap:8px;color:var(--ink)">'
+      + '<span style="font-size:0.75rem;color:var(--muted);display:inline-block;transform:rotate(' + (open ? '90' : '0') + 'deg);transition:transform 0.15s">▶</span>'
+      + '<span style="flex:1"><span style="display:block;font-size:0.9rem;font-weight:600">' + esc(l.name) + '</span>'
+      + '<span style="display:block;font-size:0.75rem;color:var(--muted)">' + [m.grade ? (/^\d/.test(m.grade) ? 'Grade ' + m.grade : m.grade) : '', '🎼 ' + n + ' scale' + (n === 1 ? '' : 's')].filter(Boolean).map(esc).join(' · ')
+      + (entry ? ' · <span style="color:var(--viola)">✓ on their page</span>' : '') + '</span></span></button>'
+      + (entry ? '' : '<button onclick="libPickAddScaleList(\'' + l.id + '\')" title="Put this list on their Scale checklist" style="background:var(--viola);color:#fff;border:none;border-radius:8px;padding:6px 10px;font-family:\'Special Elite\',cursive;font-size:0.72rem;cursor:pointer;white-space:nowrap">＋ List</button>')
+      + '</div>';
+    if (open) {
+      html += '<div style="padding:8px 10px 10px"><div style="font-size:0.68rem;color:var(--muted);margin-bottom:6px">Tap a scale to add just that one, or ＋ All for the whole key · orange = working on it, green = done</div>'
+        + parseExamScales(l.text).sections.map(function(sec, si) {
+            return '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0 5px;font-size:0.8rem;font-weight:700;color:var(--deep);border-bottom:1.5px solid var(--warm);padding-bottom:3px"><span>' + esc(sec.title) + '</span>'
+              + '<button onclick="libPickAddScale(\'' + l.id + '\',' + si + ',-1)" style="background:var(--viola);color:#fff;border:none;border-radius:8px;padding:4px 9px;font-family:\'Special Elite\',cursive;font-size:0.7rem;cursor:pointer;white-space:nowrap">＋ All</button></div>'
+              + '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:4px">'
+              + sec.items.map(function(it, ii) {
+                  const lv = bookTickLevel(ticks[sec.title + '|' + it]);
+                  return '<button onclick="libPickAddScale(\'' + l.id + '\',' + si + ',' + ii + ')" style="display:flex;align-items:center;gap:6px;text-align:left;padding:7px 9px;border-radius:8px;cursor:pointer;font-family:\'Special Elite\',cursive;font-size:0.82rem;'
+                    + 'border:1.5px solid ' + (lv === 2 ? 'var(--string)' : lv === 1 ? '#e67e22' : '#e0ddd8') + ';background:' + (lv === 2 ? 'var(--soft-green2)' : lv === 1 ? '#fff3e0' : '#fff') + ';color:var(--ink)">'
+                    + '<span style="color:var(--viola);font-weight:700">＋</span> ' + esc(it) + '</button>';
+                }).join('') + '</div>';
+          }).join('')
+        + '</div>';
+    }
+    return html + '</div>';
+  }).join('');
+}
+function libPickScaleSnap(s) {
+  const snap = {};
+  ['examScales', 'nextLesson'].forEach(function(k){ snap[k] = s[k] === undefined ? undefined : JSON.stringify(s[k]); });
+  libPickUndo = { id: s.id, snap: snap };
+}
+function libPickScaleEntry(s, listId) {
+  if (!s.examScales) s.examScales = [];
+  let e = s.examScales.find(function(x){ return x.listId === listId; });
+  if (!e) { e = { listId: listId, ticks: {} }; s.examScales.push(e); }
+  if (!e.ticks) e.ticks = {};
+  return e;
+}
+function libPickScaleDone(s, label, where) {
+  save();
+  libPickAddedAny = true;
+  try { refreshExamScales(s.id); } catch (e) {}
+  try { refreshPiecesList(s); } catch (e) {}
+  filterPieceDB();
+  const toast = document.getElementById('libpick-toast');
+  if (toast) {
+    toast.innerHTML = '<span style="flex:1">✓ ' + esc(label) + ' → ' + where + '</span>'
+      + '<button onclick="libPickUndoLast()" style="flex:0 0 auto;background:#fff;border:1.5px solid var(--viola);color:var(--viola);border-radius:8px;padding:4px 10px;font-family:\'Special Elite\',cursive;font-size:0.78rem;font-weight:700;cursor:pointer">↩ Undo</button>';
+    toast.style.display = 'flex';
+    clearTimeout(libPickToastTimer);
+    libPickToastTimer = setTimeout(function(){ toast.style.display = 'none'; libPickUndo = null; }, 6000);
+  }
+}
+function libPickAddScaleList(listId) {
+  const s = getStudent(pieceDBStudentId), l = examList(listId); if (!s || !l) return;
+  libPickScaleSnap(s);
+  libPickScaleEntry(s, listId);
+  libPickScaleDone(s, l.name, 'Scale checklist');
+}
+// ii = -1 means every scale in that key
+function libPickAddScale(listId, si, ii) {
+  const s = getStudent(pieceDBStudentId), l = examList(listId); if (!s || !l) return;
+  const sec = parseExamScales(l.text).sections[si]; if (!sec) return;
+  const items = ii < 0 ? sec.items : [sec.items[ii]];
+  if (!items.length || items[0] === undefined) return;
+  libPickScaleSnap(s);
+  const label = ii < 0 ? sec.title + ' (all)' : items[0];
+  if (libPickGetDest() === 'plan') {
+    const line = '🎼 ' + (ii < 0 ? sec.title : items[0]);
+    const cur = String(s.nextLesson || '').replace(/\s+$/, '');
+    s.nextLesson = cur ? cur + '\n' + line : line;
+    s.planEditedAt = new Date().toISOString();
+    const ta = document.getElementById('nextlesson-' + s.id);
+    if (ta) ta.value = s.nextLesson;
+    libPickScaleDone(s, label, 'today’s plan');
+    return;
+  }
+  const e = libPickScaleEntry(s, listId);
+  items.forEach(function(it) {
+    const k = sec.title + '|' + it;
+    if (!bookTickLevel(e.ticks[k])) e.ticks[k] = 1;   // working on it (never knocks a done one back)
+  });
+  libPickScaleDone(s, label, 'Working On');
 }
 function libPickAdd(title, ref) {
   if (!pieceDBStudentId) return;
