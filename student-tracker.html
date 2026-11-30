@@ -1140,7 +1140,7 @@ snApplyTheme();
       </select>
     </div>
     <div id="lib-pieces-list" style="max-height:70vh;overflow-y:auto"></div>
-    <button onclick="openNewLibPiece()" style="width:100%;margin-top:14px;background:none;border:1.5px dashed var(--viola);border-radius:10px;padding:10px;color:var(--viola);font-family:'Special Elite',cursive;font-size:0.88rem;font-weight:600;cursor:pointer">＋ Add to the library</button>
+    <button id="lib-add-btn" onclick="openNewLibPiece()" style="width:100%;margin-top:14px;background:none;border:1.5px dashed var(--viola);border-radius:10px;padding:10px;color:var(--viola);font-family:'Special Elite',cursive;font-size:0.88rem;font-weight:600;cursor:pointer">＋ Add to the library</button>
     <details style="margin-top:14px">
       <summary style="font-size:0.72rem;font-weight:700;color:var(--muted);cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;padding:6px 0">
         <span>🗂 Manage categories</span><span class="tap-hint" data-closed="tap to open" style="font-weight:400"></span>
@@ -11081,7 +11081,35 @@ function renderLibKindChips() {
     + LIB_KINDS.map(function(k) {
         const n = lib.filter(function(p){ return libKind(p) === k.id; }).length;
         return kindChipHTML(libKindFilter === k.id, k.icon + ' ' + k.label + ' <span style="opacity:0.7;font-size:0.7rem">' + n + '</span>', 'setLibKindFilter(\'' + k.id + '\')');
-      }).join('');
+      }).join('')
+    + kindChipHTML(libKindFilter === 'scales', '🎼 Scales <span style="opacity:0.7;font-size:0.7rem">' + examScaleLists.length + '</span>', 'setLibKindFilter(\'scales\')');
+}
+// The 🎼 Scales pill: the scale lists, inside the Full library. Uses the same
+// Viola / Violin chips and search box (name, board, grade or any scale in it).
+function libScaleListsHTML(search) {
+  const words = String(search || '').toLowerCase().split(/\s+/).filter(Boolean);
+  const shown = examSorted(examScaleLists).filter(function(l) {
+    const m = examMeta(l);
+    if (libInstrFilter && libInstrFilter !== 'both' && m.instr !== 'both' && m.instr !== libInstrFilter) return false;
+    if (!words.length) return true;
+    const all = (l.name + ' ' + m.board + ' ' + m.instr + ' grade ' + m.grade + ' ' + examItemKeys(l).join(' ')).toLowerCase();
+    return words.every(function(w){ return all.indexOf(w) >= 0; });
+  });
+  if (!examScaleLists.length) return '<p style="color:var(--muted);font-size:0.85rem">No scale lists yet. Tap “＋ Add a scale list” below.</p>';
+  if (!shown.length) return '<p style="color:var(--muted);font-size:0.85rem">No results.</p>';
+  let last = '';
+  return shown.map(function(l) {
+    const m = examMeta(l), n = examItemKeys(l).length;
+    const used = students.filter(function(s){ return (s.examScales || []).some(function(e){ return e.listId === l.id; }); }).length;
+    const group = m.board + ' - ' + (m.instr === 'both' ? 'Violin & viola' : m.instr.charAt(0).toUpperCase() + m.instr.slice(1));
+    const head = group !== last ? '<div style="font-size:0.78rem;font-weight:700;color:var(--muted);padding:4px 0;border-bottom:1px solid var(--warm);margin:' + (last ? '14px' : '0') + ' 0 6px">' + esc(group) + '</div>' : '';
+    last = group;
+    return head + '<div style="padding:8px 0;border-bottom:1px solid var(--warm);display:flex;align-items:center;gap:8px">'
+      + '<div style="flex:1"><div style="font-size:0.88rem;font-weight:600">' + esc(l.name) + '</div>'
+      + '<div style="font-size:0.75rem;color:var(--muted)">🎼 Scale list' + (m.grade ? ' · ' + esc(/^\d/.test(m.grade) ? 'Grade ' + m.grade : m.grade) : '') + ' · <span style="color:var(--violin)">' + n + ' scales</span>' + (used ? ' · ' + used + ' pupil' + (used === 1 ? '' : 's') : '') + '</div></div>'
+      + '<button onclick="editExamList(\'' + l.id + '\')" style="background:none;border:1.5px solid var(--warm);border-radius:8px;padding:3px 10px;font-family:\'Special Elite\',cursive;font-size:0.75rem;cursor:pointer">Edit</button>'
+      + '<button onclick="deleteExamList(\'' + l.id + '\')" style="background:none;border:none;color:var(--muted);font-size:1rem;cursor:pointer" title="Delete list">×</button></div>';
+  }).join('');
 }
 function setLibKindFilter(k) {
   libKindFilter = k;
@@ -11095,6 +11123,11 @@ function renderLibPieces() {
   const ic = document.getElementById('lib-instr-chips');
   if (ic) ic.innerHTML = instrChipsHTML(libInstrFilter, 'setLibInstrFilter', true);
   const search = (document.getElementById('lib-piece-search').value || '').toLowerCase();
+  const catF = document.getElementById('lib-cat-filter');
+  if (catF) catF.style.display = libKindFilter === 'scales' ? 'none' : '';
+  const addBtn = document.getElementById('lib-add-btn');
+  if (addBtn) addBtn.textContent = libKindFilter === 'scales' ? '＋ Add a scale list' : '＋ Add to the library';
+  if (libKindFilter === 'scales') { list.innerHTML = libScaleListsHTML(search); return; }
   const cat = document.getElementById('lib-cat-filter').value;
   const filtered = visibleLibraryPieces().filter(p => {
     if (libKindFilter && libKind(p) !== libKindFilter) return false;
@@ -11136,6 +11169,7 @@ function findLibPieceByKey(key) {
 
 // ＋ Add to the library: the same window as Edit, starting empty
 function openNewLibPiece() {
+  if (libKindFilter === 'scales') { openExamListModal(null); return; }
   populateCatFilters();
   document.getElementById('edit-lib-piece-heading').textContent = 'Add to the library';
   document.getElementById('edit-lib-piece-merge-row').style.display = 'none';
@@ -13181,6 +13215,8 @@ function openExamListModal(pupilId) {
 }
 function closeExamListModal() { document.getElementById('exam-list-modal').classList.remove('open'); }
 function renderExamListManager() {
+  // keep the Full library's 🎼 Scales pill in step after a save / delete
+  if (libKindFilter === 'scales') { try { renderLibPieces(); } catch (e) {} } else { try { renderLibKindChips(); } catch (e) {} }
   const el = document.getElementById('exam-list-saved'); if (!el) return;
   const badge = document.getElementById('tile-exam-badge'); if (badge) badge.textContent = examScaleLists.length ? '(' + examScaleLists.length + ')' : '';
   const fl = document.getElementById('exam-lib-filters');
