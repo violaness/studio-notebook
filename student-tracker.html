@@ -7635,7 +7635,21 @@ function refSummary(s) {
   var woTech = [], woPieces = [];
   (s.pieces || []).forEach(function(p, i) {
     if (!p || !String(p).trim()) return;
-    (pieceGroupOf(s, i) === 'tech' ? woTech : woPieces).push(woPill(pieceDisplayTitle(s, i), pieceGroupOf(s, i)));
+    var g = pieceGroupOf(s, i);
+    // Several pages / movements ticked ("Page 6, Page 7…"): the whole piece pill,
+    // then one small pill per page so each can go into the notes on its own line
+    var parts = String((s.pieceRefs || [])[i] || '').split(/\s*,\s*/).filter(function(x){ return x.trim(); });
+    var html = woPill(pieceDisplayTitle(s, i), g);
+    if (parts.length > 1) {
+      html = '<span style="display:inline-flex;flex-wrap:wrap;align-items:center;gap:2px;margin:2px 6px 2px 0;padding:2px 4px;border-radius:8px;border:1px dashed ' + (g === 'tech' ? 'var(--tech-bd)' : 'var(--piece-bd)') + '">'
+        + woPill(pieceDisplayTitle(s, i), g).replace('>' + esc(pieceDisplayTitle(s, i)) + '</span>', '>' + esc(String(p).trim()) + ' <span style="font-size:0.66rem;opacity:0.7">(all)</span></span>')
+        + parts.map(function(pt) {
+            return '<span onclick="insertIntoScratch(\'' + s.id + '\',\'' + escJs(String(p).trim() + ' - ' + pt.trim()) + '\')" title="Tap to insert into notes" '
+              + 'style="display:inline-block;border-radius:999px;padding:3px 9px;font-size:0.74rem;margin:2px;cursor:pointer;background:#fff;border:1px solid ' + (g === 'tech' ? 'var(--tech-bd)' : 'var(--piece-bd)') + ';color:var(--ink-soft)">' + esc(pt.trim()) + '</span>';
+          }).join('')
+        + '</span>';
+    }
+    (g === 'tech' ? woTech : woPieces).push(html);
   });
   var woSub = function(label, html) {
     return '<div style="display:flex;align-items:flex-start;gap:8px;margin:3px 0"><span style="flex:0 0 7em;white-space:nowrap;font-size:0.72rem;font-weight:700;color:var(--muted);padding-top:5px">' + label + '</span><div style="flex:1;min-width:0">' + html + '</div></div>';
