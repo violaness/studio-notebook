@@ -2285,6 +2285,10 @@ snApplyTheme();
 <div class="modal-overlay" id="lcard-edit-modal" onclick="if(event.target===this)closeCardEditor()">
   <div class="modal" style="max-width:600px">
     <h2 id="lcard-edit-title">🗂️ New card</h2>
+    <div id="lcard-link-row" style="display:none;margin-bottom:12px;padding:8px 10px;background:#f3ead2;border:1.5px solid #c9a24a;border-radius:10px">
+      <div style="font-size:0.78rem;color:#5b3a1c;margin-bottom:6px">Already made a card for this piece? Pick it to link them:</div>
+      <select id="lcard-link-select" onchange="if(this.value)lcardLinkExisting(this.value)" style="width:100%;font-family:'Special Elite',cursive"></select>
+    </div>
     <details id="lcard-paste-box" style="margin-bottom:12px;border:1.5px dashed var(--violin);border-radius:10px;padding:8px 10px">
       <summary style="cursor:pointer;font-size:0.85rem;color:var(--violin);list-style:none">📋 Paste your research and let the app sort it</summary>
       <div style="font-size:0.72rem;color:var(--muted);margin:6px 0">Headings like <b>Background</b>, <b>Character</b>, <b>Structure</b>, <b>Technical</b>, <b>Rehearsal with piano</b>, <b>Questions</b>, <b>Life</b>, <b>Other works</b>, <b>Fun facts</b> and <b>Sources</b> are spotted, numbered or not. A top line like <b>Composer – Piece</b> fills in the name and title. Anything without a heading goes into Background.</div>
@@ -10880,7 +10884,27 @@ function findPieceCard(pieceTitle) {
     || (function() {
       const m = pieceCards.filter(function(c){ const tn = lcardNorm(c.title); return tn && tn.split(' ').length >= 2 && n.indexOf(tn) >= 0; });
       return m.length === 1 ? m[0] : null;
+    })()
+    // Short names like "Title - Surname - Viola": the composer's surname plus
+    // a main word from the card's title. Best overlap wins; a tie means no guess.
+    || (function() {
+      const words = ' ' + n + ' ';
+      const common = /^(the|and|for|with|from|in|on|of|an|a|no|op|in|major|minor|flat|sharp|viola|violin|piano|cello|book|suite|sonata|concerto|piece|pieces|movement)$/;
+      let best = null, bestScore = 0, tie = false;
+      pieceCards.forEach(function(c) {
+        const sn = lcardNorm(lcardSurname(c.composer));
+        if (!sn || words.indexOf(' ' + sn + ' ') < 0) return;
+        const score = lcardNorm(c.title).split(' ').filter(function(w){ return w.length >= 4 && !common.test(w) && words.indexOf(' ' + w + ' ') >= 0; }).length;
+        if (score > bestScore) { best = c; bestScore = score; tie = false; } else if (score && score === bestScore) tie = true;
+      });
+      return best && !tie ? best : null;
     })();
+}
+// From a piece with no card found: link it to one already in the drawer
+function lcardLinkExisting(cardId) {
+  const c = pieceCards.find(function(x){ return x.id === cardId; }); if (!c || !lcardEditLink) return;
+  (c.links || (c.links = [])).indexOf(lcardEditLink) < 0 && c.links.push(lcardEditLink);
+  savePieceCards(); closeCardEditor(); lcardRefreshPupil(); openCardView(c.id);
 }
 function lcardDateLabel(iso) {
   if (!iso) return '';
@@ -10992,6 +11016,12 @@ function openCardEditor(id, prefill, link) {
   document.getElementById('lcard-edit-title').textContent = c ? '✏️ Edit card' : '🗂️ New card';
   document.getElementById('lcard-delete-btn').style.display = c ? '' : 'none';
   document.getElementById('lcard-paste').value = '';
+  const lr = document.getElementById('lcard-link-row'), ls = document.getElementById('lcard-link-select');
+  if (lr && ls) {
+    const show = !c && !!lcardEditLink && pieceCards.length > 0;
+    lr.style.display = show ? '' : 'none';
+    if (show) ls.innerHTML = '<option value="">🗂️ Choose a card…</option>' + lcardSorted().map(function(x){ return '<option value="' + x.id + '">' + esc((x.composer ? lcardSurname(x.composer) + ' · ' : '') + (x.title || 'Untitled')) + '</option>'; }).join('');
+  }
   document.getElementById('lcard-paste-box').open = !c;
   const half = function(a, b) { return '<div style="display:grid;grid-template-columns:1fr 1fr;gap:0 10px">' + a + b + '</div>'; };
   document.getElementById('lcard-fields').innerHTML =
