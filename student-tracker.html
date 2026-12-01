@@ -6134,15 +6134,41 @@ function mvtShortName(t) {
 // Older entries with something already in them count as yours.
 function refIsManual(s, i) {
   const f = (s.pieceRefManual || [])[i];
-  if (f === true || f === false) return f;
-  return !!String((s.pieceRefs || [])[i] || '').trim();
+  if (f === false) return false;
+  const txt = String((s.pieceRefs || [])[i] || '').trim();
+  if (!txt) return false;
+  // Only this piece's own movement names in the box (e.g. "No. 2" picked from the
+  // library or typed in): the ticks may keep it up to date. Anything else is yours.
+  if (refIsOnlyMvtLabels(s, i, txt)) return false;
+  return f === true || !!txt;
+}
+function refIsOnlyMvtLabels(s, i, txt) {
+  const title = (s.pieces || [])[i];
+  const mvts = pieceMovements(title); if (!mvts) return false;
+  const numLbl = pieceNumLabel(title), labels = [];
+  mvts.forEach(function(m, n) {
+    if (isHeadingItem(m)) return;
+    const h = headingFor(mvts, n), pre = h ? mvtShortName(h.split(',')[0]) + ': ' : '';
+    [itemLabel(mvts, n, numLbl, true), itemLabel(mvts, n, numLbl, false), String(m)].forEach(function(l) {
+      labels.push(pre + l); labels.push(l);
+    });
+  });
+  const norm = function(x){ return String(x).toLowerCase().replace(/\s+/g, ' ').trim(); };
+  let rest = norm(txt);
+  labels.map(norm).filter(Boolean).sort(function(a, b){ return b.length - a.length; }).forEach(function(l) {
+    rest = rest.split(l).join(' ');
+  });
+  return !rest.replace(/[\s,;&+·]|and/g, '');
 }
 // Fill the box from the orange "working on" movements (unless it's yours)
 function autoPieceRef(s, i) {
   if (refIsManual(s, i) || !pieceMovements((s.pieces || [])[i])) return;
+  const lbls = mvtWorkingLabels(s, i);
+  // A number you picked or typed stays until something is ticked orange
+  if (!lbls.length && (s.pieceRefManual || [])[i] !== false && String((s.pieceRefs || [])[i] || '').trim()) return;
   if (!s.pieceRefs) s.pieceRefs = [];
   while (s.pieceRefs.length < i) s.pieceRefs.push('');
-  s.pieceRefs[i] = mvtWorkingLabels(s, i).join(', ');
+  s.pieceRefs[i] = lbls.join(', ');
   if (!s.pieceRefManual) s.pieceRefManual = [];
   while (s.pieceRefManual.length < i) s.pieceRefManual.push(null);
   s.pieceRefManual[i] = false;
