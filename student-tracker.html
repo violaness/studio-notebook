@@ -2287,7 +2287,7 @@ snApplyTheme();
     <h2 id="lcard-edit-title">🗂️ New card</h2>
     <details id="lcard-paste-box" style="margin-bottom:12px;border:1.5px dashed var(--violin);border-radius:10px;padding:8px 10px">
       <summary style="cursor:pointer;font-size:0.85rem;color:var(--violin);list-style:none">📋 Paste your research and let the app sort it</summary>
-      <div style="font-size:0.72rem;color:var(--muted);margin:6px 0">Put each part under a heading, for example <b>Composer:</b>, <b>Background</b>, <b>Character</b>, <b>Technical</b>, <b>Rehearsal with piano</b>, <b>Life</b>, <b>Other works</b>, <b>Fun facts</b>, <b>Sources</b>. Anything without a heading goes into Background.</div>
+      <div style="font-size:0.72rem;color:var(--muted);margin:6px 0">Headings like <b>Background</b>, <b>Character</b>, <b>Structure</b>, <b>Technical</b>, <b>Rehearsal with piano</b>, <b>Questions</b>, <b>Life</b>, <b>Other works</b>, <b>Fun facts</b> and <b>Sources</b> are spotted, numbered or not. A top line like <b>Composer – Piece</b> fills in the name and title. Anything without a heading goes into Background.</div>
       <textarea id="lcard-paste" rows="6" style="width:100%;box-sizing:border-box" placeholder="Paste here…"></textarea>
       <button onclick="sortCardPaste()" style="margin-top:6px;background:var(--violin);color:#fff;border:none;border-radius:8px;padding:6px 14px;font-family:'Special Elite',cursive;cursor:pointer">Sort into the card ↓</button>
     </details>
@@ -10838,8 +10838,10 @@ function savePieceCards() { localStorage.setItem('studio_piece_cards', JSON.stri
 const LCARD_FRONT = [
   ['background', 'Background & story'],
   ['character',  'Character & mood'],
+  ['structure',  'Structure & harmony'],
   ['technical',  'Technical hot spots'],
-  ['rehearsal',  'Rehearsal with piano']
+  ['rehearsal',  'Rehearsal with piano'],
+  ['questions',  'Questions to explore']
 ];
 const LCARD_BACK = [
   ['composerLife', 'Life'],
@@ -10930,7 +10932,14 @@ function lcardJump(l) {
 }
 function lcardSecHTML(c, fields) {
   const out = fields.filter(function(f){ return String(c[f[0]] || '').trim(); }).map(function(f) {
-    return '<div class="lcard-sec"><b>' + f[1] + '</b>' + linkify(esc(String(c[f[0]]).trim())).replace(/\n/g, '<br>') + '</div>';
+    // Short lines with no full stop (sub-headings in pasted research) are shown in bold
+    const lines = String(c[f[0]]).trim().split('\n');
+    const body = lines.map(function(l, li) {
+      const x = l.trim();
+      const sub = x && x.length <= 60 && !/[.!?:;,)]$/.test(x) && !/^[•*\-]/.test(x) && li < lines.length - 1 && !/^https?:/i.test(x);
+      return sub ? (li ? '<span style="display:block;height:26px"></span>' : '') + '<span style="font-weight:700;color:#05270B">' + esc(x) + '</span>' : linkify(esc(x));
+    }).join('<br>').replace(/<br><span style="display:block/g, '<span style="display:block');
+    return '<div class="lcard-sec"><b>' + f[1] + '</b>' + body + '</div>';
   }).join('');
   return out || '<div class="lcard-sec" style="color:#8a7a60;font-style:italic">Nothing on this side yet. Tap ✏️ Edit to add it.</div>';
 }
@@ -10998,41 +11007,92 @@ function openCardEditor(id, prefill, link) {
   document.querySelectorAll('#lcard-fields textarea').forEach(autoGrow);
 }
 function closeCardEditor() { document.getElementById('lcard-edit-modal').classList.remove('open'); lcardEditId = null; lcardEditLink = ''; }
-// Paste: lines that look like headings start a new section
+// Paste: lines that look like headings start a new section.
+// [pattern, field, one-line?] - checked in order, first match wins
 const LCARD_HEADINGS = [
   [/^(title|piece)$/, 'title', 1], [/^composer'?s? dates?$|^dates?$|^born$/, 'composerDates', 1], [/^composer$/, 'composer', 1],
   [/^(written|composed|year|date (written|composed))$/, 'year', 1], [/^(period|style|era)$/, 'period', 1],
   [/background|history|context|story|about the piece/, 'background'], [/character|mood|interpretation|feel/, 'character'],
+  [/structure|harmony|form\b|analysis|shape/, 'structure'],
   [/technic|challenge|hot ?spot|difficult|tricky/, 'technical'], [/rehears|piano|ensemble|accompan/, 'rehearsal'],
-  [/other works|works|repertoire/, 'otherWorks'], [/life|biograph|about the composer|composer/, 'composerLife'],
-  [/fun|did you know|facts?|trivia/, 'funFacts'], [/source|recording|listen|link|reference|further/, 'sources']
+  [/question/, 'questions'],
+  [/other .*works|^works|repertoire/, 'otherWorks'], [/life|biograph|about the composer|composer/, 'composerLife'],
+  [/fun|did you know|facts?|trivia|talking points/, 'funFacts'], [/source|recording|listen|link|reference|further/, 'sources']
 ];
 function lcardMatchHeading(h) {
   const n = lcardNorm(h);
   for (let k = 0; k < LCARD_HEADINGS.length; k++) if (LCARD_HEADINGS[k][0].test(n)) return LCARD_HEADINGS[k];
   return null;
 }
-function sortCardPaste() {
-  const txt = document.getElementById('lcard-paste').value; if (!txt.trim()) return;
-  const got = {}; let cur = 'background', oneLine = false;
-  txt.split('\n').forEach(function(raw) {
+function lcardParse(txt) {
+  const lines = String(txt || '').replace(/[⁠￼​]/g, '').split('\n');
+  // Research written with numbered headings ("3. Character and interpretation"):
+  // only those lines start a section, so sub-headings inside one stay where they are
+  const numRe = /^\s*#{0,4}\s*(\d{1,2})[.)]\s+(\S.{1,70})$/;
+  const numbered = lines.filter(function(l){ return numRe.test(l.replace(/\*\*/g, '').trim()); }).length >= 3;
+  const got = {}; let cur = 'background', oneLine = false, seenHeading = false, lastNum = 0;
+  lines.forEach(function(raw) {
     const line = raw.replace(/\*\*/g, '').trim();
-    // "Heading: text on the same line" or a heading on its own line
-    const m = line.match(/^#{0,4}\s*([A-Za-z' &\/]{3,40}?)\s*[:：]\s*(.*)$/) || line.match(/^#{1,4}\s*(.+)$/) || (line.length <= 40 && !/[.!?]$/.test(line) ? [line, line, ''] : null);
-    const h = m ? lcardMatchHeading(m[1]) : null;
+    const add = function(k, v) { got[k] = (got[k] !== undefined ? got[k] + '\n' : '') + v; };
+    // "Label: value" for the short details always works
+    const lab = line.match(/^#{0,4}\s*([A-Za-z' ]{3,30}?)\s*[:：]\s*(.+)$/);
+    const lh = lab ? lcardMatchHeading(lab[1]) : null;
+    if (lh && lh[2]) { got[lh[1]] = lab[2].trim(); return; }
+    let h = null, rest = '';
+    if (numbered) {
+      // Headings count up 1, 2, 3…: a numbered list inside a section (1. 2. 3. again) is just text
+      const m = line.match(numRe);
+      if (m && +m[1] === lastNum + 1) {
+        lastNum = +m[1];
+        h = lcardMatchHeading(m[2]);
+        // "1. Composer" is about their life, not their name
+        if (h && h[2]) h = h[1] === 'composer' ? [null, 'composerLife'] : [null, 'background'];
+        if (!h) h = [null, cur];   // a numbered heading we don't know: keep it, as a line
+        if (h[1] === cur && !lcardMatchHeading(m[2])) { add(cur, m[2].toUpperCase()); seenHeading = true; return; }
+      }
+    } else {
+      const m = (lab && !lh ? null : line.match(/^#{0,4}\s*([A-Za-z' &\/]{3,40}?)\s*[:：]\s*(.*)$/)) || line.match(/^#{1,4}\s*(.+)$/) || (line.length <= 40 && !/[.!?:]$/.test(line) && !/^[*•\-]/.test(line) ? [line, line, ''] : null);
+      h = m ? lcardMatchHeading(m[1]) : null;
+      rest = m ? (m[2] || '').trim() : '';
+    }
     if (h) {
+      seenHeading = true;
+      if (h[2]) { if (rest) got[h[1]] = rest; else { cur = h[1]; oneLine = true; } return; }   // "Composer" on its own line: the next line is the name
       cur = h[1];
-      const rest = (m[2] || '').trim();
-      if (h[2]) { if (rest) { got[cur] = rest; cur = 'background'; } else oneLine = true; }   // "Composer" on its own line: the next line is the name
-      else if (rest) got[cur] = (got[cur] ? got[cur] + '\n' : '') + rest;
+      if (rest) add(cur, rest);
       return;
     }
-    if (!line && !got[cur]) return;
-    if (oneLine) { if (!line) return; got[cur] = line; cur = 'background'; oneLine = false; return; }
-    got[cur] = (got[cur] !== undefined ? got[cur] + '\n' : '') + raw.trim();
+    if (!line) return;
+    if (oneLine) { got[cur] = line; cur = 'background'; oneLine = false; return; }
+    // Before any heading: a short first line like "Composer – Title" or "Title by Composer"
+    if (!seenHeading && !got.title && !got.composer && line.length <= 120 && !/[.!?]$/.test(line)) {
+      const dash = line.match(/^(.+?)\s+[–—-]\s+(.+)$/), by = line.match(/^(.+?)\s+by\s+(.+)$/i);
+      if (dash) { got.composer = dash[1].trim(); got.title = dash[2].trim(); return; }
+      if (by) { got.title = by[1].trim(); got.composer = by[2].trim(); return; }
+    }
+    if (numbered && !lastNum) { got._intro = (got._intro ? got._intro + '\n' : '') + line; return; }
+    add(cur, line.replace(/^[*\-•]\s+/, '• '));
   });
+  if (got._intro) { got.background = (got.background ? got.background + '\n' : '') + 'About these notes\n' + got._intro; delete got._intro; }
+  Object.keys(got).forEach(function(k){ got[k] = String(got[k]).replace(/\n{3,}/g, '\n\n').trim(); if (!got[k]) delete got[k]; });
+  // Details the research mentions without labels
+  const all = String(txt || '');
+  if (!got.composerDates) {
+    const sn = lcardSurname(got.composer || '');
+    const near = sn ? all.match(new RegExp(sn.replace(/[^\w]/g, '') + '[^\\n(]{0,20}\\((?:b\\.\\s*)?(\\d{4}\\s*[–—-]\\s*\\d{4})\\)')) : null;
+    if (near) got.composerDates = near[1].replace(/\s*[—-]\s*/, '–');
+  }
+  if (!got.year) {
+    const y = all.match(/\b(?:composed|written)\s+(?:in\s+)?(\d{4})\b/i) || all.match(/\bwas\s+(?:composed|written)\s+in\s+(\d{4})/i);
+    if (y) got.year = y[1];
+  }
+  return got;
+}
+function sortCardPaste() {
+  const txt = document.getElementById('lcard-paste').value; if (!txt.trim()) return;
+  const got = lcardParse(txt);
   Object.keys(got).forEach(function(k) {
-    const el = document.getElementById('lcf-' + k); const v = String(got[k]).replace(/\n{3,}/g, '\n\n').trim();
+    const el = document.getElementById('lcf-' + k); const v = got[k];
     if (!el || !v) return;
     el.value = (el.tagName === 'TEXTAREA' && el.value.trim()) ? el.value.trim() + '\n' + v : v;
     if (el.tagName === 'TEXTAREA') autoGrow(el);
