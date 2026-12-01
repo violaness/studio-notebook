@@ -513,6 +513,23 @@
     box-shadow: 0 20px 60px rgba(26,26,46,0.25); max-height: 90vh; overflow-y: auto;
   }
   .modal h2 { font-family: 'DM Serif Display', serif; font-size: 1.3rem; margin-bottom: 18px; }
+  /* ── 🗂️ Card drawer: old-style library cards ── */
+  .ldrawer { background: linear-gradient(180deg,#9a6a3d,#7a4c26 60%,#6a4020); border-radius: 12px; padding: 12px 12px 52px; position: relative; box-shadow: 0 6px 18px rgba(5,39,11,0.25), inset 0 1px 0 rgba(255,255,255,0.25); }
+  .ldrawer::after { content: ''; position: absolute; left: 50%; bottom: 10px; width: 90px; height: 14px; margin-left: -45px; border-radius: 0 0 40px 40px; background: linear-gradient(180deg,#e8c66a,#b08a32); box-shadow: 0 2px 3px rgba(0,0,0,0.35); }
+  .ldrawer-label { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); background: #f3ead2; border: 2px solid #c9a24a; border-radius: 3px; padding: 1px 10px; font-size: 0.62rem; letter-spacing: 0.08em; color: #5b3a1c; white-space: nowrap; }
+  .ldrawer-in { background: #3b2414; border-radius: 8px; padding: 14px 10px 8px; box-shadow: inset 0 4px 12px rgba(0,0,0,0.55); max-height: 60vh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  .ldivider { display: inline-block; margin: 10px 0 0 8px; padding: 3px 14px 6px; border-radius: 8px 8px 0 0; background: #8AB640; color: #05270B; font-size: 0.78rem; font-weight: 700; position: relative; z-index: 1; }
+  .lspine { display: flex; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; text-align: left; margin-top: -6px; padding: 12px 14px 14px; border: none; border-top: 2px solid #c0392b; border-radius: 6px 6px 0 0; background: #fdf8ea; color: #2a2a2a; font-family: 'Special Elite', cursive; cursor: pointer; position: relative; box-shadow: 0 -3px 6px rgba(0,0,0,0.35); transition: transform 0.15s; }
+  .lspine:active, .lspine:hover { transform: translateY(-6px); }
+  .lspine-no { font-size: 0.62rem; color: #8a7a60; white-space: nowrap; }
+  .lcard { background: #fdf8ea; border-radius: 6px; padding: 18px 20px 30px; position: relative; font-family: 'Special Elite', cursive; color: #2a2a2a; box-shadow: 0 18px 50px rgba(0,0,0,0.35);
+    background-image: repeating-linear-gradient(180deg, transparent 0 25px, #d6e6ef 25px 26px); background-position: 0 6px; animation: lcardOut 0.28s ease-out; }
+  .lcard::after { content: ''; position: absolute; left: 50%; bottom: 10px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: rgba(26,26,46,0.45); box-shadow: inset 0 2px 3px rgba(0,0,0,0.5); }
+  .lcard-head { border-bottom: 2px solid #c0392b; padding-bottom: 6px; margin-bottom: 10px; background: #fdf8ea; }
+  .lcard-sec { margin-bottom: 12px; line-height: 26px; font-size: 0.9rem; }
+  .lcard-sec b { display: block; font-size: 0.68rem; letter-spacing: 0.06em; text-transform: uppercase; color: #29789E; line-height: 18px; }
+  .lcard-stamp { display: inline-block; transform: rotate(-6deg); border: 2px solid #c0392b; color: #c0392b; border-radius: 4px; padding: 2px 8px; font-size: 0.7rem; letter-spacing: 0.05em; background: rgba(253,248,234,0.85); }
+  @keyframes lcardOut { from { transform: translateY(60px) scale(0.96); opacity: 0.2; } to { transform: none; opacity: 1; } }
   .field-group { margin-bottom: 14px; }
   .field-label { display: block; font-size: 0.75rem; font-weight: 700;   color: var(--muted); margin-bottom: 5px; }
   .radio-group { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -1025,7 +1042,8 @@ snApplyTheme();
     <button class="lib-tile lib-kind-tile" style="background:var(--deep);color:#fff" onclick="showLibrarySection('video')">🎬 Video library</button>
     <button class="lib-tile lib-kind-tile" style="background:var(--ink);color:#fff" onclick="showLibrarySection('technical')">🎯 Technical focus</button>
     <button class="lib-tile lib-kind-tile" style="background:var(--advanced);color:#fff" onclick="showLibrarySection('voice')">🎤 Voice text</button>
-    <button class="lib-tile lib-kind-tile" style="background:var(--violin);color:#fff;grid-column:1/-1" onclick="showLibrarySection('examscales')">🎓 Exam scales <span id="tile-exam-badge" style="font-size:0.82rem"></span></button>
+    <button class="lib-tile lib-kind-tile" style="background:var(--violin);color:#fff" onclick="showLibrarySection('examscales')">🎓 Exam scales <span id="tile-exam-badge" style="font-size:0.82rem"></span></button>
+    <button class="lib-tile lib-kind-tile" style="background:#7a4c26;color:#fff" onclick="showLibrarySection('cards')">🗂️ Card drawer <span id="tile-cards-badge" style="font-size:0.82rem"></span></button>
   </div>
 
   <!-- LIBRARY PANELS -->
@@ -1151,6 +1169,17 @@ snApplyTheme();
       </div>
     </details>
     </div>
+  </section>
+
+  <!-- CARD DRAWER: a library card for each concert piece -->
+  <section class="admin-panel" id="lib-panel-cards" style="display:none">
+    <div class="admin-panel-head"><span>🗂️ Card drawer</span><button class="admin-panel-close" onclick="closeLibrarySections()">✕ Close</button></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 10px">
+      <input type="search" id="lcard-search" placeholder="🔍 Search cards…" oninput="renderCardDrawer()" autocomplete="off" style="flex:1;min-width:160px">
+      <button onclick="openCardEditor(null)" style="background:var(--viola);color:#fff;border:none;border-radius:10px;padding:8px 14px;font-family:'Special Elite',cursive;font-size:0.85rem;cursor:pointer">＋ New card</button>
+    </div>
+    <div id="lcard-letters" style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:10px"></div>
+    <div class="ldrawer"><div class="ldrawer-in" id="lcard-drawer"></div><span class="ldrawer-label">COMPOSERS A – Z</span></div>
   </section>
 
   <!-- VIDEO LIBRARY -->
@@ -2240,6 +2269,39 @@ snApplyTheme();
 </div>
 
 <!-- VIDEO FOR A WORKING ON LINE -->
+<!-- 🗂️ A library card pulled out of the drawer -->
+<div class="modal-overlay" id="lcard-view-modal" onclick="if(event.target===this)closeCardView()">
+  <div style="width:100%;max-width:560px;max-height:90vh;overflow-y:auto;-webkit-overflow-scrolling:touch">
+    <div class="lcard" id="lcard-view"></div>
+    <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px">
+      <button onclick="flipCard()" id="lcard-flip-btn" style="background:#fdf8ea;color:var(--ink);border:2px solid #c0392b;border-radius:10px;padding:8px 14px;font-family:'Special Elite',cursive;cursor:pointer">↻ Turn over</button>
+      <button onclick="openCardEditor(lcardViewId)" style="background:#fff;color:var(--ink);border:1.5px solid var(--muted);border-radius:10px;padding:8px 14px;font-family:'Special Elite',cursive;cursor:pointer">✏️ Edit</button>
+      <button onclick="closeCardView()" style="background:var(--viola);color:#fff;border:none;border-radius:10px;padding:8px 18px;font-family:'Special Elite',cursive;cursor:pointer">Put it back</button>
+    </div>
+  </div>
+</div>
+
+<!-- 🗂️ Write or edit a library card -->
+<div class="modal-overlay" id="lcard-edit-modal" onclick="if(event.target===this)closeCardEditor()">
+  <div class="modal" style="max-width:600px">
+    <h2 id="lcard-edit-title">🗂️ New card</h2>
+    <details id="lcard-paste-box" style="margin-bottom:12px;border:1.5px dashed var(--violin);border-radius:10px;padding:8px 10px">
+      <summary style="cursor:pointer;font-size:0.85rem;color:var(--violin);list-style:none">📋 Paste your research and let the app sort it</summary>
+      <div style="font-size:0.72rem;color:var(--muted);margin:6px 0">Put each part under a heading, for example <b>Composer:</b>, <b>Background</b>, <b>Character</b>, <b>Technical</b>, <b>Rehearsal with piano</b>, <b>Life</b>, <b>Other works</b>, <b>Fun facts</b>, <b>Sources</b>. Anything without a heading goes into Background.</div>
+      <textarea id="lcard-paste" rows="6" style="width:100%;box-sizing:border-box" placeholder="Paste here…"></textarea>
+      <button onclick="sortCardPaste()" style="margin-top:6px;background:var(--violin);color:#fff;border:none;border-radius:8px;padding:6px 14px;font-family:'Special Elite',cursive;cursor:pointer">Sort into the card ↓</button>
+    </details>
+    <div id="lcard-fields"></div>
+    <div style="display:flex;gap:8px;justify-content:space-between;align-items:center;margin-top:14px;flex-wrap:wrap">
+      <button id="lcard-delete-btn" onclick="deleteCard()" style="background:none;border:none;color:#c0392b;font-family:'Special Elite',cursive;cursor:pointer;text-decoration:underline">🗑 Delete card</button>
+      <span style="display:flex;gap:8px">
+        <button onclick="closeCardEditor()" style="background:#fff;border:1.5px solid var(--muted);border-radius:10px;padding:8px 14px;font-family:'Special Elite',cursive;cursor:pointer">Cancel</button>
+        <button onclick="saveCard()" style="background:var(--viola);color:#fff;border:none;border-radius:10px;padding:8px 18px;font-family:'Special Elite',cursive;cursor:pointer">Save card</button>
+      </span>
+    </div>
+  </div>
+</div>
+
 <div class="modal-overlay" id="piece-vid-modal" onclick="if(event.target===this)closePieceVideo()">
   <div class="modal">
     <h2>🎬 Add a video</h2>
@@ -6373,6 +6435,7 @@ function buildPiecesHTML(s) {
       + '<input type="text" placeholder="No. / mvt. (optional)" value="' + esc(ref) + '" style="flex:1;min-width:80px;font-size:0.82rem"'
       + ' oninput="updatePieceRef(\'' + s.id + '\',' + i + ',this.value)">'
       + '<button class="move-piece-btn" onclick="openPieceVideo(\'' + s.id + '\',' + i + ')" title="Add a video" style="font-size:0.9rem;opacity:' + (pieceVideoList(s, p).length ? '1' : '0.55') + '">🎬</button>'
+      + (String(p || '').trim() ? '<button class="move-piece-btn" onclick="openCardForPiece(\'' + s.id + '\',' + i + ')" title="' + (findPieceCard(p) ? 'Open its library card' : 'Make a library card') + '" style="font-size:0.9rem;opacity:' + (findPieceCard(p) ? '1' : '0.4') + '">🗂️</button>' : '')
       + '<button class="move-piece-btn" onclick="movePieceGroup(\'' + s.id + '\',' + i + ')" title="Move to ' + (g === 'tech' ? 'Pieces' : 'Technical') + '">\u21c5</button>'
       + '<button class="remove-piece-btn" onclick="removePiece(\'' + s.id + '\',' + i + ')" title="Remove">\u00d7</button>'
       + mvtRow + vidRow
@@ -10766,6 +10829,246 @@ function closeAdminSections() {
 }
 
 // Open one Library section panel, hide the rest, highlight its tile, scroll to it
+// ── 🗂️ CARD DRAWER ─────────────────────────────────────────────────────
+// One old-style library card per piece: the piece on the front, the composer
+// on the back. Kept only on this device in 'studio_piece_cards' (and in the
+// backup), never in the code. The drawer is filed by composer surname.
+let pieceCards = (function(){ try { return JSON.parse(localStorage.getItem('studio_piece_cards') || '[]'); } catch (e) { return []; } })();
+function savePieceCards() { localStorage.setItem('studio_piece_cards', JSON.stringify(pieceCards)); }
+const LCARD_FRONT = [
+  ['background', 'Background & story'],
+  ['character',  'Character & mood'],
+  ['technical',  'Technical hot spots'],
+  ['rehearsal',  'Rehearsal with piano']
+];
+const LCARD_BACK = [
+  ['composerLife', 'Life'],
+  ['otherWorks',   'Other works'],
+  ['funFacts',     'Fun facts'],
+  ['sources',      'Recordings & sources']
+];
+let lcardViewId = null, lcardBack = false, lcardEditId = null, lcardEditLink = '';
+function lcardNorm(t) { return String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
+// Surname for filing: the last word, skipping things like "Jr" and dates in brackets
+function lcardSurname(c) {
+  const w = String(c || '').replace(/\(.*?\)/g, '').trim().split(/\s+/).filter(function(x){ return x && !/^(jr|sr|jnr|snr)\.?$/i.test(x); });
+  return w.length ? w[w.length - 1].replace(/[,.]$/, '') : '';
+}
+function lcardSortKey(c) { return lcardNorm(lcardSurname(c.composer) || '~') + ' ' + lcardNorm(c.composer) + ' ' + lcardNorm(c.title); }
+function lcardSorted() { return pieceCards.slice().sort(function(a, b){ return lcardSortKey(a).localeCompare(lcardSortKey(b)); }); }
+function lcardLetter(c) { const l = lcardNorm(lcardSurname(c.composer)).charAt(0).toUpperCase(); return /[A-Z]/.test(l) ? l : '#'; }
+// Catalogue number like a real library card: first three letters of the surname + a number
+function lcardCatNo(c) {
+  const sur = lcardNorm(lcardSurname(c.composer)).replace(/\s/g, '').slice(0, 3).toUpperCase() || 'MUS';
+  const same = lcardSorted().filter(function(x){ return lcardNorm(lcardSurname(x.composer)).slice(0, 3) === lcardNorm(lcardSurname(c.composer)).slice(0, 3); });
+  return sur + ' ' + String(same.indexOf(c) + 1).padStart(3, '0');
+}
+// Which card goes with a pupil's piece: one made from that piece, or one whose
+// title (and composer surname, if it has one) are both in the piece's name
+function findPieceCard(pieceTitle) {
+  const key = libTitleKey(pieceTitle), n = lcardNorm(pieceTitle);
+  if (!n) return null;
+  return pieceCards.find(function(c){ return (c.links || []).indexOf(key) >= 0; })
+    || pieceCards.find(function(c) {
+      const tn = lcardNorm(c.title); if (!tn || n.indexOf(tn) < 0) return false;
+      const sn = lcardNorm(lcardSurname(c.composer));
+      return sn ? n.indexOf(sn) >= 0 : tn.split(' ').length >= 2;
+    })
+    // Piece written without the composer: fine if only one card has that title
+    || (function() {
+      const m = pieceCards.filter(function(c){ const tn = lcardNorm(c.title); return tn && tn.split(' ').length >= 2 && n.indexOf(tn) >= 0; });
+      return m.length === 1 ? m[0] : null;
+    })();
+}
+function lcardDateLabel(iso) {
+  if (!iso) return '';
+  const d = new Date(iso + 'T12:00:00'); if (isNaN(d)) return '';
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }).toUpperCase();
+}
+function lcardStampHTML(c) {
+  if (!c.rehearsalDate) return '';
+  const past = c.rehearsalDate < new Date().toISOString().slice(0, 10);
+  return '<span class="lcard-stamp" style="' + (past ? 'opacity:0.45' : '') + '">🎹 PIANO ' + esc(lcardDateLabel(c.rehearsalDate)) + '</span>';
+}
+function renderCardDrawer() {
+  const box = document.getElementById('lcard-drawer'); if (!box) return;
+  const badge = document.getElementById('tile-cards-badge'); if (badge) badge.textContent = pieceCards.length ? '· ' + pieceCards.length : '';
+  const q = lcardNorm((document.getElementById('lcard-search') || {}).value || '');
+  const words = q ? q.split(' ') : [];
+  const shown = lcardSorted().filter(function(c) {
+    if (!words.length) return true;
+    const hay = lcardNorm([c.composer, c.title, c.period, c.year].concat(LCARD_FRONT.concat(LCARD_BACK).map(function(f){ return c[f[0]]; })).join(' '));
+    return words.every(function(w){ return hay.indexOf(w) >= 0; });
+  });
+  // Letter tabs: the ones with cards can be tapped to jump to them
+  const have = {}; lcardSorted().forEach(function(c){ have[lcardLetter(c)] = true; });
+  const letters = document.getElementById('lcard-letters');
+  if (letters) letters.innerHTML = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map(function(l) {
+    return '<button onclick="lcardJump(\'' + l + '\')" ' + (have[l] ? '' : 'disabled ') + 'style="min-width:28px;padding:3px 0;border-radius:6px;border:1.5px solid ' + (have[l] ? '#7a4c26' : '#e0ddd8') + ';background:' + (have[l] ? '#f3ead2' : 'transparent') + ';color:' + (have[l] ? '#5b3a1c' : '#c8c3ba') + ';font-family:\'Special Elite\',cursive;font-size:0.78rem;cursor:' + (have[l] ? 'pointer' : 'default') + '">' + l + '</button>';
+  }).join('');
+  if (!shown.length) {
+    box.innerHTML = '<div style="text-align:center;color:#e9dcc0;padding:30px 10px;font-size:0.88rem;line-height:1.6">'
+      + (pieceCards.length ? 'No cards match that search.' : 'The drawer is empty.<br>Tap <b>＋ New card</b>, or 🗂️ next to a piece on a pupil\'s Working On.') + '</div>';
+    return;
+  }
+  let last = '', html = '';
+  shown.forEach(function(c) {
+    const l = lcardLetter(c);
+    if (l !== last) { html += '<div><span class="ldivider" id="lcard-div-' + l + '">' + l + '</span></div>'; last = l; }
+    html += '<button class="lspine" onclick="openCardView(\'' + c.id + '\')">'
+      + '<span style="flex:1;min-width:0"><span style="display:block;font-size:0.72rem;color:#7a4c26;text-transform:uppercase;letter-spacing:0.04em">' + esc(c.composer || 'Composer unknown') + '</span>'
+      + '<span style="display:block;font-size:0.95rem">' + esc(c.title || 'Untitled') + '</span></span>'
+      + lcardStampHTML(c)
+      + '<span class="lspine-no">' + esc(lcardCatNo(c)) + '</span></button>';
+  });
+  box.innerHTML = html;
+}
+function lcardJump(l) {
+  const s = document.getElementById('lcard-search'); if (s && s.value) { s.value = ''; renderCardDrawer(); }
+  const d = document.getElementById('lcard-div-' + l), box = document.getElementById('lcard-drawer');
+  if (d && box) box.scrollTop = d.parentNode.offsetTop - box.offsetTop - 4;
+}
+function lcardSecHTML(c, fields) {
+  const out = fields.filter(function(f){ return String(c[f[0]] || '').trim(); }).map(function(f) {
+    return '<div class="lcard-sec"><b>' + f[1] + '</b>' + linkify(esc(String(c[f[0]]).trim())).replace(/\n/g, '<br>') + '</div>';
+  }).join('');
+  return out || '<div class="lcard-sec" style="color:#8a7a60;font-style:italic">Nothing on this side yet. Tap ✏️ Edit to add it.</div>';
+}
+function renderCardView() {
+  const c = pieceCards.find(function(x){ return x.id === lcardViewId; }); const el = document.getElementById('lcard-view');
+  if (!c || !el) return;
+  const head = lcardBack
+    ? '<div style="font-size:1.15rem">' + esc(c.composer || 'Composer unknown') + '</div>'
+      + '<div style="font-size:0.8rem;color:#5b5b5b">' + esc(c.composerDates || '') + '</div>'
+    : '<div style="font-size:0.75rem;color:#7a4c26;text-transform:uppercase;letter-spacing:0.05em">' + esc(c.composer || '') + (c.composerDates ? ' <span style="text-transform:none">(' + esc(c.composerDates) + ')</span>' : '') + '</div>'
+      + '<div style="font-size:1.25rem;line-height:1.3">' + esc(c.title || 'Untitled') + '</div>'
+      + '<div style="font-size:0.8rem;color:#5b5b5b">' + [c.year, c.period].filter(Boolean).map(esc).join(' · ') + '</div>';
+  el.innerHTML = '<div class="lcard-head" style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start">'
+    + '<div style="min-width:0">' + head + '</div>'
+    + '<div style="text-align:right;flex:0 0 auto"><div style="font-size:0.68rem;color:#8a7a60">' + esc(lcardCatNo(c)) + '</div>'
+    + '<div style="font-size:0.62rem;color:#c0392b;margin-top:2px">' + (lcardBack ? 'COMPOSER' : 'PIECE') + '</div>'
+    + (lcardBack ? '' : '<div style="margin-top:6px">' + lcardStampHTML(c) + '</div>') + '</div></div>'
+    + lcardSecHTML(c, lcardBack ? LCARD_BACK : LCARD_FRONT);
+  const fb = document.getElementById('lcard-flip-btn'); if (fb) fb.textContent = lcardBack ? '↻ Back to the piece' : '↻ Turn over: composer';
+}
+function openCardView(id) {
+  lcardViewId = id; lcardBack = false; renderCardView();
+  document.getElementById('lcard-view-modal').classList.add('open');
+}
+function flipCard() {
+  lcardBack = !lcardBack; renderCardView();
+  const el = document.getElementById('lcard-view'); if (el) { el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; }
+}
+function closeCardView() { document.getElementById('lcard-view-modal').classList.remove('open'); lcardViewId = null; }
+// From a pupil's Working On: pull out its card, or start one with the title filled in
+function openCardForPiece(sid, i) {
+  const s = getStudent(sid); if (!s) return;
+  const p = String((s.pieces || [])[i] || '').trim(); if (!p) return;
+  const c = findPieceCard(p);
+  if (c) { openCardView(c.id); return; }
+  // "Composer - Title" splits into the two boxes
+  const m = p.match(/^(.+?)\s+[-–]\s+(.+)$/);
+  openCardEditor(null, { composer: m ? m[1] : '', title: m ? m[2] : p }, libTitleKey(p));
+}
+function lcardFieldHTML(id, label, val, rows, ph) {
+  return '<label style="display:block;font-size:0.72rem;font-weight:700;color:var(--deep);margin:8px 0 3px">' + label + '</label>'
+    + (rows ? '<textarea id="lcf-' + id + '" rows="' + rows + '" placeholder="' + esc(ph || '') + '" oninput="autoGrow(this)" style="width:100%;box-sizing:border-box">' + esc(val || '') + '</textarea>'
+            : '<input type="' + (id === 'rehearsalDate' ? 'date' : 'text') + '" id="lcf-' + id + '" value="' + esc(val || '') + '" placeholder="' + esc(ph || '') + '" style="width:100%;box-sizing:border-box">');
+}
+function openCardEditor(id, prefill, link) {
+  const c = id ? pieceCards.find(function(x){ return x.id === id; }) : null;
+  const v = Object.assign({}, c || {}, prefill || {});
+  lcardEditId = c ? c.id : null; lcardEditLink = link || '';
+  if (c) closeCardView();
+  document.getElementById('lcard-edit-title').textContent = c ? '✏️ Edit card' : '🗂️ New card';
+  document.getElementById('lcard-delete-btn').style.display = c ? '' : 'none';
+  document.getElementById('lcard-paste').value = '';
+  document.getElementById('lcard-paste-box').open = !c;
+  const half = function(a, b) { return '<div style="display:grid;grid-template-columns:1fr 1fr;gap:0 10px">' + a + b + '</div>'; };
+  document.getElementById('lcard-fields').innerHTML =
+    '<div style="font-size:0.8rem;font-weight:700;color:#c0392b;margin-top:4px;border-bottom:1.5px solid #c0392b">FRONT · THE PIECE</div>'
+    + lcardFieldHTML('title', 'Piece', v.title, 0, 'e.g. Romance in F minor')
+    + half(lcardFieldHTML('composer', 'Composer', v.composer, 0, 'e.g. Antonín Dvořák'), lcardFieldHTML('composerDates', 'Composer\'s dates', v.composerDates, 0, 'e.g. 1841–1904'))
+    + half(lcardFieldHTML('year', 'Written', v.year, 0, 'e.g. 1877'), lcardFieldHTML('period', 'Period / style', v.period, 0, 'e.g. Romantic'))
+    + LCARD_FRONT.map(function(f){ return lcardFieldHTML(f[0], f[1], v[f[0]], 3); }).join('')
+    + lcardFieldHTML('rehearsalDate', '🎹 Next piano rehearsal (optional)', v.rehearsalDate, 0)
+    + '<div style="font-size:0.8rem;font-weight:700;color:#c0392b;margin-top:16px;border-bottom:1.5px solid #c0392b">BACK · THE COMPOSER</div>'
+    + LCARD_BACK.map(function(f){ return lcardFieldHTML(f[0], f[1], v[f[0]], 3); }).join('');
+  document.getElementById('lcard-edit-modal').classList.add('open');
+  document.querySelectorAll('#lcard-fields textarea').forEach(autoGrow);
+}
+function closeCardEditor() { document.getElementById('lcard-edit-modal').classList.remove('open'); lcardEditId = null; lcardEditLink = ''; }
+// Paste: lines that look like headings start a new section
+const LCARD_HEADINGS = [
+  [/^(title|piece)$/, 'title', 1], [/^composer'?s? dates?$|^dates?$|^born$/, 'composerDates', 1], [/^composer$/, 'composer', 1],
+  [/^(written|composed|year|date (written|composed))$/, 'year', 1], [/^(period|style|era)$/, 'period', 1],
+  [/background|history|context|story|about the piece/, 'background'], [/character|mood|interpretation|feel/, 'character'],
+  [/technic|challenge|hot ?spot|difficult|tricky/, 'technical'], [/rehears|piano|ensemble|accompan/, 'rehearsal'],
+  [/other works|works|repertoire/, 'otherWorks'], [/life|biograph|about the composer|composer/, 'composerLife'],
+  [/fun|did you know|facts?|trivia/, 'funFacts'], [/source|recording|listen|link|reference|further/, 'sources']
+];
+function lcardMatchHeading(h) {
+  const n = lcardNorm(h);
+  for (let k = 0; k < LCARD_HEADINGS.length; k++) if (LCARD_HEADINGS[k][0].test(n)) return LCARD_HEADINGS[k];
+  return null;
+}
+function sortCardPaste() {
+  const txt = document.getElementById('lcard-paste').value; if (!txt.trim()) return;
+  const got = {}; let cur = 'background', oneLine = false;
+  txt.split('\n').forEach(function(raw) {
+    const line = raw.replace(/\*\*/g, '').trim();
+    // "Heading: text on the same line" or a heading on its own line
+    const m = line.match(/^#{0,4}\s*([A-Za-z' &\/]{3,40}?)\s*[:：]\s*(.*)$/) || line.match(/^#{1,4}\s*(.+)$/) || (line.length <= 40 && !/[.!?]$/.test(line) ? [line, line, ''] : null);
+    const h = m ? lcardMatchHeading(m[1]) : null;
+    if (h) {
+      cur = h[1];
+      const rest = (m[2] || '').trim();
+      if (h[2]) { if (rest) { got[cur] = rest; cur = 'background'; } else oneLine = true; }   // "Composer" on its own line: the next line is the name
+      else if (rest) got[cur] = (got[cur] ? got[cur] + '\n' : '') + rest;
+      return;
+    }
+    if (!line && !got[cur]) return;
+    if (oneLine) { if (!line) return; got[cur] = line; cur = 'background'; oneLine = false; return; }
+    got[cur] = (got[cur] !== undefined ? got[cur] + '\n' : '') + raw.trim();
+  });
+  Object.keys(got).forEach(function(k) {
+    const el = document.getElementById('lcf-' + k); const v = String(got[k]).replace(/\n{3,}/g, '\n\n').trim();
+    if (!el || !v) return;
+    el.value = (el.tagName === 'TEXTAREA' && el.value.trim()) ? el.value.trim() + '\n' + v : v;
+    if (el.tagName === 'TEXTAREA') autoGrow(el);
+  });
+  document.getElementById('lcard-paste-box').open = false;
+  try { showMiniToast('✓ Sorted into the card. Check it, then Save card.'); } catch (e) {}
+}
+function saveCard() {
+  const read = function(k){ const el = document.getElementById('lcf-' + k); return el ? el.value.trim() : ''; };
+  const keys = ['title', 'composer', 'composerDates', 'year', 'period', 'rehearsalDate'].concat(LCARD_FRONT.map(function(f){ return f[0]; }), LCARD_BACK.map(function(f){ return f[0]; }));
+  if (!read('title') && !read('composer')) { alert('Give the card a piece or a composer first.'); return; }
+  let c = lcardEditId ? pieceCards.find(function(x){ return x.id === lcardEditId; }) : null;
+  if (!c) { c = { id: 'lc' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), links: [], created: new Date().toISOString() }; pieceCards.push(c); }
+  keys.forEach(function(k){ const v = read(k); if (v) c[k] = v; else delete c[k]; });
+  if (lcardEditLink && (c.links || (c.links = [])).indexOf(lcardEditLink) < 0) c.links.push(lcardEditLink);
+  c.updated = new Date().toISOString();
+  savePieceCards();
+  const id = c.id; closeCardEditor();
+  renderCardDrawer();
+  lcardRefreshPupil();
+  openCardView(id);
+}
+// Update the 🗂️ buttons on whichever pupil page is open
+function lcardRefreshPupil() {
+  document.querySelectorAll('[id^="pieces-list-"]').forEach(function(el) {
+    const s = getStudent(el.id.replace('pieces-list-', '')); if (s) { try { refreshPiecesList(s); } catch (e) {} }
+  });
+}
+function deleteCard() {
+  const c = pieceCards.find(function(x){ return x.id === lcardEditId; }); if (!c) return;
+  if (!confirm('Take the card for “' + (c.title || c.composer) + '” out of the drawer for good?')) return;
+  pieceCards = pieceCards.filter(function(x){ return x !== c; });
+  savePieceCards(); closeCardEditor(); renderCardDrawer();
+  lcardRefreshPupil();
+}
+
 function showLibrarySection(name) {
   const kindFor = { studybank: 'study', methodbank: 'method', albumbank: 'album', violaness: 'violaness' }[name];
   const tileName = name;
@@ -10782,6 +11085,7 @@ function showLibrarySection(name) {
   // Book banks: fill the editor fresh each time it's opened
   if (name === 'techsets') renderTechSets();
   if (name === 'examscales') renderExamListManager();
+  if (name === 'cards') renderCardDrawer();
   const panel = document.getElementById('lib-panel-' + name);
   if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
@@ -16696,6 +17000,7 @@ function backupData() {
     studio_method_book_bank: localStorage.getItem('studio_method_book_bank') || '[]',
     studio_album_bank:    localStorage.getItem('studio_album_bank')    || '[]',
     studio_exam_scales:   localStorage.getItem('studio_exam_scales')   || '[]',
+    studio_piece_cards:   localStorage.getItem('studio_piece_cards')   || '[]',
     studio_rates:         localStorage.getItem('studio_rates')         || '{}',
     studio_billing_paid:  localStorage.getItem('studio_billing_paid')  || '{}',
     studio_invoice_settings: localStorage.getItem('studio_invoice_settings') || '',
@@ -16740,9 +17045,10 @@ function restoreData(event) {
         'studio_tech_categories','studio_custom_tech_cats','studio_lending_log','studio_speech_replacements','studio_video_links','studio_video_cats_removed','studio_video_teachers','studio_hidden_pieces','studio_hidden_piece_cats',
         'studio_one_off_moves','studio_waiting_list','studio_daily_notes',
         'studio_term','studio_term_dates','studio_eod','studio_skipped_weeks','studio_schoolyear_bumped','studio_idea_boards','studio_idea_current','studio_extra_lessons','studio_technique_defaults','studio_technique_sets','studio_study_book_bank','studio_method_book_bank','studio_album_bank','studio_rates','studio_billing_paid','studio_invoice_settings','studio_invoice_nos','studio_invoice_extras','studio_invoice_sent','studio_income_log','studio_invoice_thanks','studio_other_income','studio_theme','studio_violaness_sheets','studio_violaness_cats','studio_cal_url','studio_dark_mode_REMOVED'];
-      keys.push('studio_exam_scales');
+      keys.push('studio_exam_scales', 'studio_piece_cards');
       keys.forEach(k => { if (payload[k] !== undefined && payload[k] !== '') localStorage.setItem(k, payload[k]); });
       try { examScaleLists = JSON.parse(localStorage.getItem('studio_exam_scales') || '[]'); } catch (e) {}
+      try { pieceCards = JSON.parse(localStorage.getItem('studio_piece_cards') || '[]'); } catch (e) {}
 
       // Reload state
       students        = JSON.parse(localStorage.getItem('studio_students')         || '[]');
