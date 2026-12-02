@@ -3552,7 +3552,8 @@ function renderWeek() {
 
     // Really today (this week, today's date) rather than just the same weekday
     const isRealToday = isToday && isoLocal(weekDayDate(day)) === isoLocal(effectiveNow());
-    const nowD = new Date(), nowMins = nowD.getHours() * 60 + nowD.getMinutes();
+    // Between midnight and 1am it's still "today" (the 1am rollover), so the time counts as late evening
+    const nowD = new Date(), nowMins = (nowD.getHours() < 1 ? 24 * 60 : 0) + nowD.getHours() * 60 + nowD.getMinutes();
     const nowLabel = String(nowD.getHours()).padStart(2, '0') + ':' + String(nowD.getMinutes()).padStart(2, '0');
     let nowShown = false;
     html += `<div class="week-day${isRealToday ? ' today-day' : ''}">
@@ -3651,6 +3652,11 @@ function renderWeek() {
           <button class="slot-btn" onclick="event.stopPropagation();removeExtraLesson(${exIdx})" style="border-color:#c0392b;color:#c0392b">Remove</button>
         </div>
       </div>`;
+    }
+
+    // All today's lessons are over: the "now" line goes after the last one
+    if (isRealToday && !onHoliday && !nowShown && (activeStudents.length || dayExtras.length)) {
+      html += '<div class="week-now-line">now ' + nowLabel + '</div>'; nowShown = true;
     }
 
     // Skipped pupils - collapsed greyed slots
