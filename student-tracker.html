@@ -528,6 +528,15 @@
   .lcard-head { border-bottom: 2px solid #c0392b; padding-bottom: 6px; margin-bottom: 10px; background: #fdf8ea; }
   .lcard-sec { margin-bottom: 12px; line-height: 26px; font-size: 0.9rem; }
   .lcard-sec b { display: block; font-size: 0.68rem; letter-spacing: 0.06em; text-transform: uppercase; color: #29789E; line-height: 18px; }
+  .lline { display: block; border-radius: 4px; margin: 0 -6px; padding: 0 6px; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  .lline.on { background: #FFE27A; color: #1a1a1a; box-shadow: inset 3px 0 0 #C99A00; }
+  .lhl-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: -2px 0 12px; background: #fdf8ea; }
+  .lhl-toggle { display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px; border-radius: 999px; border: 1.5px solid #C99A00; background: #fff; color: #2a2a2a; font-family: 'Special Elite', cursive; font-size: 0.8rem; cursor: pointer; }
+  .lhl-toggle.on { background: #FFE27A; }
+  .lhl-switch { width: 30px; height: 17px; border-radius: 999px; background: #d8d2c4; position: relative; flex: 0 0 auto; }
+  .lhl-switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 13px; height: 13px; border-radius: 50%; background: #fff; transition: left 0.15s; }
+  .lhl-toggle.on .lhl-switch { background: #2F5C1A; }
+  .lhl-toggle.on .lhl-switch::after { left: 15px; }
   .lcard-stamp { display: inline-block; transform: rotate(-6deg); border: 2px solid #c0392b; color: #c0392b; border-radius: 4px; padding: 2px 8px; font-size: 0.7rem; letter-spacing: 0.05em; background: rgba(253,248,234,0.85); }
   @keyframes lcardOut { from { transform: translateY(60px) scale(0.96); opacity: 0.2; } to { transform: none; opacity: 1; } }
   .field-group { margin-bottom: 14px; }
@@ -11094,22 +11103,84 @@ function lcardJump(l) {
   const d = document.getElementById('lcard-div-' + l), box = document.getElementById('lcard-drawer');
   if (d && box) box.scrollTop = d.parentNode.offsetTop - box.offsetTop - 4;
 }
+// ── Highlights on a card ──
+// Saved in 'studio_card_highlights' as { cardId: { hl: [line text…], only: true|false } }.
+// A highlight is the line's own text, so pasting in new notes keeps the ones
+// whose lines are unchanged and quietly drops the rest.
+let cardHighlights = (function(){ try { return JSON.parse(localStorage.getItem('studio_card_highlights') || '{}') || {}; } catch (e) { return {}; } })();
+function saveCardHighlights() { localStorage.setItem('studio_card_highlights', JSON.stringify(cardHighlights)); }
+function lhlKey(line) { return String(line || '').replace(/^\s*[•*\-]\s+/, '').replace(/\s+/g, ' ').trim(); }
+function lhlEntry(id) { return cardHighlights[id] || (cardHighlights[id] = { hl: [], only: false }); }
+function lhlIsSub(x, li, n) { return x && x.length <= 60 && !/[.!?:;,)]$/.test(x) && !/^[•*\-]/.test(x) && li < n - 1 && !/^https?:/i.test(x); }
+// Every highlightable line on the card (both sides): drop saved highlights that no longer match
+function lhlPrune(c) {
+  const e = cardHighlights[c.id]; if (!e || !e.hl.length) return;
+  const have = {};
+  LCARD_FRONT.concat(LCARD_BACK).forEach(function(f) {
+    const lines = String(c[f[0]] || '').trim().split('\n');
+    lines.forEach(function(l, li){ const x = l.trim(); if (x && !lhlIsSub(x, li, lines.length)) have[lhlKey(x)] = 1; });
+  });
+  const kept = e.hl.filter(function(k){ return have[k]; });
+  if (kept.length !== e.hl.length) { e.hl = kept; saveCardHighlights(); }
+}
+let lhlLineKeys = [];   // the text of each line on screen, by its data-i
 function lcardSecHTML(c, fields) {
+  const e = cardHighlights[c.id] || { hl: [], only: false };
+  const on = {}; e.hl.forEach(function(k){ on[k] = 1; });
+  const only = !!e.only;
   const out = fields.filter(function(f){ return String(c[f[0]] || '').trim(); }).map(function(f) {
     // Short lines with no full stop (sub-headings in pasted research) are shown in bold
     const lines = String(c[f[0]]).trim().split('\n');
-    const body = lines.map(function(l, li) {
-      const x = l.trim();
-      const sub = x && x.length <= 60 && !/[.!?:;,)]$/.test(x) && !/^[•*\-]/.test(x) && li < lines.length - 1 && !/^https?:/i.test(x);
-      return sub ? (li ? '<span style="display:block;height:26px"></span>' : '') + '<span style="font-weight:700;color:#05270B">' + esc(x) + '</span>' : linkify(esc(x));
-    }).join('<br>').replace(/<br><span style="display:block/g, '<span style="display:block');
-    return '<div class="lcard-sec"><b>' + f[1] + '</b>' + body + '</div>';
+    const parts = []; let pendingSub = null, any = false;
+    lines.forEach(function(l, li) {
+      const x = l.trim(); if (!x) return;
+      if (lhlIsSub(x, li, lines.length)) {
+        const sub = '<span style="display:block;font-weight:700;color:#05270B;' + (parts.length ? 'margin-top:26px' : '') + '">' + esc(x) + '</span>';
+        if (only) pendingSub = sub; else parts.push(sub);
+        return;
+      }
+      const k = lhlKey(x), hit = !!on[k];
+      if (only && !hit) return;
+      if (pendingSub) { parts.push(pendingSub); pendingSub = null; }
+      any = true;
+      lhlLineKeys.push(k);
+      parts.push('<span class="lline' + (hit ? ' on' : '') + '" data-i="' + (lhlLineKeys.length - 1) + '">' + linkify(esc(x)) + '</span>');
+    });
+    if (only && !any) return '';
+    return '<div class="lcard-sec"><b>' + f[1] + '</b>' + parts.join('') + '</div>';
   }).join('');
+  if (!out && only) return '<div class="lcard-sec" style="color:#8a7a60;font-style:italic">Nothing highlighted on this side. Turn off “Highlights only” and tap a line to highlight it.</div>';
   return out || '<div class="lcard-sec" style="color:#8a7a60;font-style:italic">Nothing on this side yet. Tap ✏️ Edit to add it.</div>';
+}
+function lhlBarHTML(c) {
+  const e = cardHighlights[c.id] || { hl: [], only: false }, n = e.hl.length;
+  return '<div class="lhl-bar"><button class="lhl-toggle' + (e.only ? ' on' : '') + '" onclick="lhlToggleOnly()"><span class="lhl-switch"></span>Highlights only</button>'
+    + '<span style="font-size:0.75rem;color:' + (n ? '#7a5a00' : '#8a7a60') + '">' + (n ? '🖍 ' + n + ' highlighted' : 'Tap a line to highlight it') + '</span></div>';
+}
+function lhlToggleOnly() {
+  if (!lcardViewId) return;
+  const e = lhlEntry(lcardViewId); e.only = !e.only; saveCardHighlights(); renderCardView();
+}
+// One tap on a line switches its highlight. Taps on links open the link instead;
+// a scroll never counts as a tap, because Safari only sends "click" for a real tap.
+function lhlTap(ev) {
+  if (ev.target.closest('a')) return;
+  const ln = ev.target.closest('.lline'); if (!ln || !lcardViewId) return;
+  const k = lhlLineKeys[+ln.getAttribute('data-i')]; if (!k) return;
+  const e = lhlEntry(lcardViewId), at = e.hl.indexOf(k);
+  if (at >= 0) e.hl.splice(at, 1); else e.hl.push(k);
+  saveCardHighlights();
+  if (e.only && at >= 0) { renderCardView(); return; }   // un-highlighted while showing highlights only: it goes
+  document.querySelectorAll('#lcard-view .lline').forEach(function(x) {
+    if (lhlLineKeys[+x.getAttribute('data-i')] === k) x.classList.toggle('on', at < 0);
+  });
+  const bar = document.querySelector('#lcard-view .lhl-bar'); if (bar) bar.outerHTML = lhlBarHTML(pieceCards.find(function(x){ return x.id === lcardViewId; }));
 }
 function renderCardView() {
   const c = pieceCards.find(function(x){ return x.id === lcardViewId; }); const el = document.getElementById('lcard-view');
   if (!c || !el) return;
+  lhlPrune(c); lhlLineKeys = [];
+  if (!el.dataset.lhl) { el.addEventListener('click', lhlTap); el.dataset.lhl = '1'; }
   const head = lcardBack
     ? '<div style="font-size:1.15rem">' + esc(c.composer || 'Composer unknown') + '</div>'
       + '<div style="font-size:0.8rem;color:#5b5b5b">' + esc(c.composerDates || '') + '</div>'
@@ -11121,6 +11192,7 @@ function renderCardView() {
     + '<div style="text-align:right;flex:0 0 auto"><div style="font-size:0.68rem;color:#8a7a60">' + esc(lcardCatNo(c)) + '</div>'
     + '<div style="font-size:0.62rem;color:#c0392b;margin-top:2px">' + (lcardBack ? 'COMPOSER' : 'PIECE') + '</div>'
     + (lcardBack ? '' : '<div style="margin-top:6px">' + lcardStampHTML(c) + '</div>') + '</div></div>'
+    + lhlBarHTML(c)
     + lcardSecHTML(c, lcardBack ? LCARD_BACK : LCARD_FRONT);
   const fb = document.getElementById('lcard-flip-btn'); if (fb) fb.textContent = lcardBack ? '↻ Back to the piece' : '↻ Turn over: composer';
 }
@@ -11295,6 +11367,7 @@ function deleteCard() {
   const c = pieceCards.find(function(x){ return x.id === lcardEditId; }); if (!c) return;
   if (!confirm('Take the card for “' + (c.title || c.composer) + '” out of the drawer for good?')) return;
   pieceCards = pieceCards.filter(function(x){ return x !== c; });
+  if (cardHighlights[c.id]) { delete cardHighlights[c.id]; saveCardHighlights(); }
   savePieceCards(); closeCardEditor(); renderCardDrawer();
   lcardRefreshPupil();
 }
@@ -17231,6 +17304,7 @@ function backupData() {
     studio_album_bank:    localStorage.getItem('studio_album_bank')    || '[]',
     studio_exam_scales:   localStorage.getItem('studio_exam_scales')   || '[]',
     studio_piece_cards:   localStorage.getItem('studio_piece_cards')   || '[]',
+    studio_card_highlights: localStorage.getItem('studio_card_highlights') || '{}',
     studio_rates:         localStorage.getItem('studio_rates')         || '{}',
     studio_billing_paid:  localStorage.getItem('studio_billing_paid')  || '{}',
     studio_invoice_settings: localStorage.getItem('studio_invoice_settings') || '',
@@ -17275,10 +17349,11 @@ function restoreData(event) {
         'studio_tech_categories','studio_custom_tech_cats','studio_lending_log','studio_speech_replacements','studio_video_links','studio_video_cats_removed','studio_video_teachers','studio_hidden_pieces','studio_hidden_piece_cats',
         'studio_one_off_moves','studio_waiting_list','studio_daily_notes',
         'studio_term','studio_term_dates','studio_eod','studio_skipped_weeks','studio_schoolyear_bumped','studio_idea_boards','studio_idea_current','studio_extra_lessons','studio_technique_defaults','studio_technique_sets','studio_study_book_bank','studio_method_book_bank','studio_album_bank','studio_rates','studio_billing_paid','studio_invoice_settings','studio_invoice_nos','studio_invoice_extras','studio_invoice_sent','studio_income_log','studio_invoice_thanks','studio_other_income','studio_theme','studio_violaness_sheets','studio_violaness_cats','studio_cal_url','studio_dark_mode_REMOVED'];
-      keys.push('studio_exam_scales', 'studio_piece_cards');
+      keys.push('studio_exam_scales', 'studio_piece_cards', 'studio_card_highlights');
       keys.forEach(k => { if (payload[k] !== undefined && payload[k] !== '') localStorage.setItem(k, payload[k]); });
       try { examScaleLists = JSON.parse(localStorage.getItem('studio_exam_scales') || '[]'); } catch (e) {}
       try { pieceCards = JSON.parse(localStorage.getItem('studio_piece_cards') || '[]'); } catch (e) {}
+      try { cardHighlights = JSON.parse(localStorage.getItem('studio_card_highlights') || '{}') || {}; } catch (e) {}
 
       // Reload state
       students        = JSON.parse(localStorage.getItem('studio_students')         || '[]');
