@@ -2269,6 +2269,21 @@ snApplyTheme();
 </div>
 
 <!-- VIDEO FOR A WORKING ON LINE -->
+<!-- 🎭 Countdown: a pupil's performances and exams -->
+<div class="modal-overlay" id="pevent-modal" onclick="if(event.target===this)closePupilEvents()">
+  <div class="modal" style="max-width:460px">
+    <h2>🎭 Coming up</h2>
+    <div id="pevent-list" style="margin-bottom:12px"></div>
+    <div style="border-top:1.5px dashed var(--warm);padding-top:12px">
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px" id="pevent-kinds"></div>
+      <input type="text" id="pevent-name" placeholder="What is it? e.g. Spring concert, Grade 6" style="width:100%;box-sizing:border-box;margin-bottom:8px">
+      <input type="date" id="pevent-date" style="width:100%;box-sizing:border-box;margin-bottom:10px">
+      <button onclick="addPupilEvent()" style="width:100%;background:var(--viola);color:#fff;border:none;border-radius:10px;padding:10px;font-family:'Special Elite',cursive;font-size:0.9rem;cursor:pointer">＋ Add countdown</button>
+    </div>
+    <button onclick="closePupilEvents()" style="margin-top:10px;width:100%;background:#fff;border:1.5px solid var(--muted);border-radius:10px;padding:8px;font-family:'Special Elite',cursive;cursor:pointer">Done</button>
+  </div>
+</div>
+
 <!-- 🗂️ A library card pulled out of the drawer -->
 <div class="modal-overlay" id="lcard-view-modal" onclick="if(event.target===this)closeCardView()">
   <div style="width:100%;max-width:560px;max-height:90vh;overflow-y:auto;-webkit-overflow-scrolling:touch">
@@ -4000,9 +4015,12 @@ function renderDetail(s, preserveTab = false) {
           style="background:${s.followUp?'#e67e22':'#f0ede8'};color:${s.followUp?'#fff':'var(--muted)'};border:none;border-radius:10px;padding:0 14px;height:38px;font-family:'Special Elite',cursive;font-size:0.9rem;cursor:pointer;margin-left:auto">🚩</button>
       </div>
       <div style="display:flex;gap:14px;align-items:flex-start;width:100%">
+        <div style="display:flex;flex-direction:column;align-items:center;gap:8px;flex-shrink:0">
         <div class="detail-avatar avatar-${s.instrument}" title="Chargeable lessons this half-term">
           <span style="font-size:1.5rem;font-weight:800;line-height:1">${currentChargeableCount(s)}</span>
           <span style="font-size:0.5rem;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;opacity:0.8;margin-top:1px">lessons</span>
+        </div>
+        ${pupilCountdownHTML(s)}
         </div>
         <div style="flex:1">
           <div class="detail-name">${s.name}</div>
@@ -4016,6 +4034,7 @@ function renderDetail(s, preserveTab = false) {
             ${slot.day?`<span style="font-size:0.78rem;color:var(--muted)">◷ ${slot.day}${slot.time?' '+slot.time:''}${s.duration?' · '+s.duration+'min':''}</span>`:''}
           </div>
           ${pupilMetaHTML(s)}
+          ${pupilMoreEventsHTML(s)}
         </div>
       </div>
     </div>
@@ -10865,6 +10884,95 @@ function closeAdminSections() {
 }
 
 // Open one Library section panel, hide the rest, highlight its tile, scroll to it
+// ── 🎭 COUNTDOWN to a pupil's next performance or exam ─────────────────
+// s.events = [{ id, kind, name, date:'YYYY-MM-DD' }]. The nearest one still to
+// come shows as a circle next to the lessons count; nothing coming up = a faint ＋.
+const PEVENT_KINDS = [
+  { id: 'perform', icon: '🎭', label: 'Performance' },
+  { id: 'exam',    icon: '🎓', label: 'Exam' },
+  { id: 'rehearse',icon: '🎹', label: 'Rehearsal' },
+  { id: 'other',   icon: '⭐', label: 'Other' }
+];
+let peventSid = null, peventKind = 'perform';
+function peventIcon(k) { const f = PEVENT_KINDS.find(function(x){ return x.id === k; }); return f ? f.icon : '⭐'; }
+function peventDaysTo(iso) {
+  const t = effectiveNow(); const today = new Date(t.getFullYear(), t.getMonth(), t.getDate());
+  const [y, m, d] = String(iso).split('-').map(Number); if (!y) return null;
+  return Math.round((new Date(y, m - 1, d) - today) / 86400000);
+}
+function pupilNextEvent(s) { return pupilUpcomingEvents(s)[0] || null; }
+function pupilUpcomingEvents(s) {
+  return (s.events || []).filter(function(e){ const n = peventDaysTo(e.date); return n !== null && n >= 0; })
+    .sort(function(a, b){ return a.date.localeCompare(b.date); });
+}
+// One countdown circle. Small ones (later events) sit in a row beside the name.
+function peventCircleHTML(s, e, small) {
+  const n = peventDaysTo(e.date), soon = n <= 7, size = small ? 42 : 56;
+  const big = n === 0 ? '🎉' : n, lbl = n === 0 ? 'today' : n === 1 ? 'day' : 'days';
+  return '<button onclick="openPupilEvents(\'' + s.id + '\')" title="' + esc(e.name || '') + ' · ' + esc(e.date) + '" style="display:flex;flex-direction:column;align-items:center;gap:3px;flex-shrink:0;background:none;border:none;padding:0;cursor:pointer;font-family:\'Special Elite\',cursive;max-width:' + (small ? 90 : 84) + 'px">'
+    + '<span style="width:' + size + 'px;height:' + size + 'px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:' + (soon ? '#e67e22' : 'var(--violin)') + ';color:#fff">'
+    + '<span style="font-size:' + (String(big).length > 2 ? (small ? '0.85rem' : '1.1rem') : (small ? '1.1rem' : '1.5rem')) + ';font-weight:800;line-height:1">' + big + '</span>'
+    + '<span style="font-size:' + (small ? '0.42rem' : '0.5rem') + ';font-weight:700;text-transform:uppercase;letter-spacing:0.05em;opacity:0.9;margin-top:1px">' + lbl + '</span></span>'
+    + '<span style="font-size:0.6rem;color:var(--muted);text-align:center;line-height:1.2;max-width:' + (small ? 90 : 84) + 'px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + peventIcon(e.kind) + ' ' + esc(e.name || '') + '</span></button>';
+}
+// The rest of the upcoming events, as smaller circles in a row under the pupil's details
+function pupilMoreEventsHTML(s) {
+  const rest = pupilUpcomingEvents(s).slice(1);
+  if (!rest.length) return '';
+  return '<div style="display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-start;margin-top:10px;padding-top:8px;border-top:1px dashed var(--warm)">'
+    + '<span style="font-size:0.62rem;color:var(--muted);align-self:center">then…</span>'
+    + rest.map(function(e){ return peventCircleHTML(s, e, true); }).join('') + '</div>';
+}
+function pupilCountdownHTML(s) {
+  const e = pupilNextEvent(s);
+  if (!e) return '<button onclick="openPupilEvents(\'' + s.id + '\')" title="Add a countdown to a performance or exam" style="width:56px;height:56px;flex-shrink:0;border-radius:50%;border:2px dashed #cfd8cc;background:transparent;color:#b9c3b5;font-family:\'Special Elite\',cursive;font-size:0.62rem;line-height:1.2;cursor:pointer">＋<br>🎭</button>';
+  return peventCircleHTML(s, e, false);
+}
+function renderPupilEvents() {
+  const s = getStudent(peventSid); if (!s) return;
+  const list = (s.events || []).slice().sort(function(a, b){ return a.date.localeCompare(b.date); });
+  document.getElementById('pevent-list').innerHTML = list.length ? list.map(function(e) {
+    const n = peventDaysTo(e.date), when = n === null ? '' : n === 0 ? 'today' : n > 0 ? 'in ' + n + ' day' + (n === 1 ? '' : 's') : 'done';
+    const d = new Date(e.date + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+    return '<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--warm);' + (n < 0 ? 'opacity:0.5' : '') + '">'
+      + '<span style="font-size:1.2rem">' + peventIcon(e.kind) + '</span>'
+      + '<span style="flex:1;min-width:0"><span style="display:block;font-size:0.9rem">' + esc(e.name || '') + '</span><span style="font-size:0.72rem;color:var(--muted)">' + d + ' · ' + when + '</span></span>'
+      + '<button onclick="removePupilEvent(\'' + e.id + '\')" title="Remove" style="background:none;border:none;color:#c0392b;font-size:1rem;cursor:pointer">✕</button></div>';
+  }).join('') : '<div style="font-size:0.85rem;color:var(--muted);font-style:italic">Nothing coming up yet.</div>';
+  document.getElementById('pevent-kinds').innerHTML = PEVENT_KINDS.map(function(k) {
+    const on = k.id === peventKind;
+    return '<button onclick="peventKind=\'' + k.id + '\';renderPupilEvents()" style="padding:5px 10px;border-radius:999px;font-family:\'Special Elite\',cursive;font-size:0.78rem;cursor:pointer;border:1.5px solid var(--viola);background:' + (on ? 'var(--viola)' : '#fff') + ';color:' + (on ? '#fff' : 'var(--ink)') + '">' + k.icon + ' ' + k.label + '</button>';
+  }).join('');
+}
+function openPupilEvents(sid) {
+  peventSid = sid; peventKind = 'perform';
+  document.getElementById('pevent-name').value = ''; document.getElementById('pevent-date').value = '';
+  renderPupilEvents();
+  document.getElementById('pevent-modal').classList.add('open');
+}
+function closePupilEvents() {
+  document.getElementById('pevent-modal').classList.remove('open');
+  const s = getStudent(peventSid); peventSid = null;
+  if (s) renderDetail(s, true);
+}
+function addPupilEvent() {
+  const s = getStudent(peventSid); if (!s) return;
+  const date = document.getElementById('pevent-date').value;
+  if (!date) { alert('Pick the date first.'); return; }
+  const k = PEVENT_KINDS.find(function(x){ return x.id === peventKind; });
+  const name = document.getElementById('pevent-name').value.trim() || (k ? k.label : 'Event');
+  if (!s.events) s.events = [];
+  s.events.push({ id: 'ev' + Date.now().toString(36), kind: peventKind, name: name, date: date });
+  save();
+  document.getElementById('pevent-name').value = ''; document.getElementById('pevent-date').value = '';
+  renderPupilEvents();
+}
+function removePupilEvent(id) {
+  const s = getStudent(peventSid); if (!s) return;
+  s.events = (s.events || []).filter(function(e){ return e.id !== id; });
+  save(); renderPupilEvents();
+}
+
 // ── 🗂️ CARD DRAWER ─────────────────────────────────────────────────────
 // One old-style library card per piece: the piece on the front, the composer
 // on the back. Kept only on this device in 'studio_piece_cards' (and in the
