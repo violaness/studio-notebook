@@ -519,7 +519,12 @@
   .ldrawer-label { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); background: #f3ead2; border: 2px solid #c9a24a; border-radius: 3px; padding: 1px 10px; font-size: 0.62rem; letter-spacing: 0.08em; color: #5b3a1c; white-space: nowrap; }
   .ldrawer-in { background: #3b2414; border-radius: 8px; padding: 14px 10px 8px; box-shadow: inset 0 4px 12px rgba(0,0,0,0.55); max-height: 60vh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
   .ldivider { display: inline-block; margin: 10px 0 0 8px; padding: 3px 14px 6px; border-radius: 8px 8px 0 0; background: #8AB640; color: #05270B; font-size: 0.78rem; font-weight: 700; position: relative; z-index: 1; }
-  .lspine { display: flex; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; text-align: left; margin-top: -6px; padding: 12px 14px 14px; border: none; border-top: 2px solid #c0392b; border-radius: 6px 6px 0 0; background: #fdf8ea; color: #2a2a2a; font-family: 'Special Elite', cursive; cursor: pointer; position: relative; box-shadow: 0 -3px 6px rgba(0,0,0,0.35); transition: transform 0.15s; }
+  /* Cards overlap like a real drawer: only the top strip of each shows; the next card covers the rest */
+  .lspine { display: flex; align-items: flex-start; gap: 10px; width: 100%; box-sizing: border-box; text-align: left; margin-top: -26px; padding: 9px 14px 34px; border: none; border-top: 2px solid #c0392b; border-radius: 6px 6px 0 0; background: #fdf8ea; color: #2a2a2a; font-family: 'Special Elite', cursive; cursor: pointer; position: relative; box-shadow: 0 -3px 6px rgba(0,0,0,0.35); transition: transform 0.15s; }
+  .ldivider-row + .lspine, .ldrawer-in > .lspine:first-child { margin-top: -4px; }
+  .lspine:last-child { padding-bottom: 14px; }
+  .ldivider-row { position: relative; margin-top: -30px; }
+  .ldivider-row:first-child { margin-top: 0; }
   .lspine:active, .lspine:hover { transform: translateY(-6px); }
   .lspine-no { font-size: 0.62rem; color: #8a7a60; white-space: nowrap; }
   .lcard { background: #fdf8ea; border-radius: 6px; padding: 18px 20px 30px; position: relative; font-family: 'Special Elite', cursive; color: #2a2a2a; box-shadow: 0 18px 50px rgba(0,0,0,0.35);
@@ -11089,10 +11094,11 @@ function renderCardDrawer() {
   let last = '', html = '';
   shown.forEach(function(c) {
     const l = lcardLetter(c);
-    if (l !== last) { html += '<div><span class="ldivider" id="lcard-div-' + l + '">' + l + '</span></div>'; last = l; }
-    html += '<button class="lspine" onclick="openCardView(\'' + c.id + '\')">'
-      + '<span style="flex:1;min-width:0"><span style="display:block;font-size:0.72rem;color:#7a4c26;text-transform:uppercase;letter-spacing:0.04em">' + esc(c.composer || 'Composer unknown') + '</span>'
-      + '<span style="display:block;font-size:0.95rem">' + esc(c.title || 'Untitled') + '</span></span>'
+    if (l !== last) { html += '<div class="ldivider-row"><span class="ldivider" id="lcard-div-' + l + '">' + l + '</span></div>'; last = l; }
+    // One line per card: SURNAME then the piece, so the strip that peeks out says it all
+    html += '<button class="lspine" onclick="openCardView(\'' + c.id + '\')" title="' + esc((c.composer || '') + ' · ' + (c.title || '')) + '">'
+      + '<span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><span style="font-size:0.7rem;color:#7a4c26;text-transform:uppercase;letter-spacing:0.05em;margin-right:8px">' + esc(lcardSurname(c.composer) || 'Unknown') + '</span>'
+      + '<span style="font-size:0.95rem">' + esc(c.title || 'Untitled') + '</span></span>'
       + lcardStampHTML(c)
       + '<span class="lspine-no">' + esc(lcardCatNo(c)) + '</span></button>';
   });
