@@ -1309,6 +1309,14 @@ snApplyTheme();
         <span>✏️ Make my own palette</span><span class="tap-hint" data-closed="tap to open" style="font-weight:400;font-size:0.8rem;color:var(--muted)"></span>
       </summary>
       <div style="font-size:0.72rem;color:var(--muted);margin:0 0 10px">Choose five colours, or type their codes (like #34986E). All the lighter shades are made for you.</div>
+      <div style="border:1.5px dashed var(--violin);border-radius:10px;padding:8px 10px;margin-bottom:12px">
+        <div style="font-size:0.78rem;color:var(--ink);margin-bottom:6px">📋 <b>Paste all five at once</b> in any order, and the app sorts them darkest to lightest.</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <input type="text" id="theme-paste" placeholder="e.g. #0B3542, #4E8C76, #8DCB9E, #0F5E78, #7CC6DE" autocapitalize="characters" autocorrect="off" spellcheck="false" style="flex:1;min-width:200px">
+          <button onclick="themePasteFive()" style="background:var(--violin);color:#fff;border:none;border-radius:10px;padding:8px 14px;font-family:'Special Elite',cursive;font-size:0.82rem;cursor:pointer">Sort them in ↓</button>
+        </div>
+        <div id="theme-paste-msg" style="font-size:0.72rem;color:var(--muted);margin-top:6px"></div>
+      </div>
       <div class="theme-make">
         <div id="theme-maker"></div>
         <div id="theme-preview" style="border-radius:12px;overflow:hidden;box-shadow:var(--shadow);align-self:start"></div>
@@ -14876,6 +14884,36 @@ function themeDraftSet(role, val) {
   const pick = document.getElementById('theme-pick-' + role); if (pick && pick.value.toLowerCase() !== themeDraft[role]) pick.value = themeDraft[role];
   const hex = document.getElementById('theme-hex-' + role); if (hex && document.activeElement !== hex) hex.value = themeDraft[role].toUpperCase();
   themePreview();
+}
+// Paste five colour codes in any order: they're sorted by how light they look
+// (WCAG luminance). Darkest → 1, lightest → 5, next lightest → 3 Bright, and the
+// two in the middle → 2 Main (the darker, as it carries white text) and 4 Second.
+function themeLum(h) {
+  const n = parseInt(h.slice(1), 16);
+  return [n >> 16 & 255, n >> 8 & 255, n & 255].map(function(v) {
+    v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+  }).reduce(function(s, v, i){ return s + v * [0.2126, 0.7152, 0.0722][i]; }, 0);
+}
+function themePasteFive() {
+  const msg = document.getElementById('theme-paste-msg');
+  const raw = (document.getElementById('theme-paste').value || '').match(/#?\b[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b/g) || [];
+  const codes = raw.map(function(c) {
+    c = c.replace('#', '');
+    if (c.length === 3) c = c.split('').map(function(x){ return x + x; }).join('');
+    return '#' + c.toLowerCase();
+  }).filter(function(c, i, a){ return a.indexOf(c) === i; });
+  if (codes.length < 5) { msg.textContent = 'I found ' + codes.length + ' colour code' + (codes.length === 1 ? '' : 's') + '. It needs five, like #34986E.'; msg.style.color = '#c0392b'; return; }
+  const s = codes.slice(0, 5).sort(function(a, b){ return themeLum(a) - themeLum(b); });
+  if (!themeDraft) themeDraft = {};
+  [['dark', s[0]], ['main', s[1]], ['second', s[2]], ['bright', s[3]], ['light', s[4]]].forEach(function(r){ themeDraftSet(r[0], r[1]); });
+  msg.innerHTML = '✓ Sorted darkest to lightest' + (codes.length > 5 ? ' (I used the first five)' : '') + '. Check the preview, then <b>Try on the app</b>. '
+    + '<button onclick="themeSwapMain()" style="background:none;border:none;color:var(--violin);text-decoration:underline;font-family:\'Special Elite\',cursive;font-size:0.72rem;cursor:pointer;padding:0">⇄ Swap Main and Second</button>';
+  msg.style.color = 'var(--muted)';
+}
+function themeSwapMain() {
+  if (!themeDraft) return;
+  const m = themeDraft.main, s = themeDraft.second;
+  themeDraftSet('main', s); themeDraftSet('second', m);
 }
 function pickTheme(id) {
   themeSettings.current = id; themeSave(); snApplyTheme();
