@@ -2375,7 +2375,7 @@ snApplyTheme();
       <button onclick="closeStudioCal()" class="scal-small">✕ Close</button>
     </div>
     <div id="scal-key" class="scal-key"></div>
-    <div id="scal-grid" class="scal-grid"></div>
+    <div id="scal-grid" class="scal-grid" onclick="scalTapBlank(event)"></div>
     <div id="scal-day" class="scal-day"></div>
   </div>
 </div>
@@ -11020,7 +11020,7 @@ const SCAL_KINDS = [
   { id: 'off',      icon: '🌴', label: 'Day off' },
   { id: 'note',     icon: '📝', label: 'Note' }
 ];
-let scalMonth = null, scalSel = null, scalKind = 'concert';
+let scalMonth = null, scalSel = null, scalKind = 'concert', scalAddOpen = false;
 let scalMode = (function(){ try { return localStorage.getItem('studio_calendar_mode') || 'month'; } catch (e) { return 'month'; } })();
 let scalWeek = null;   // the Monday of the week shown in Week view
 // Weekly notes on the right-hand page, by ISO week: { '2026-W51': 'text' }
@@ -11088,7 +11088,7 @@ function renderStudioCalWeek() {
       + '</button>';
   };
   const key = scalWeekNotesKey();
-  document.getElementById('scal-key').innerHTML = '<span>Tap a day to add to it · the right-hand page is for this week’s notes</span>';
+  document.getElementById('scal-key').innerHTML = '<span>Tap a day to open it · tap it again, or anywhere blank, to close it</span>';
   document.getElementById('scal-grid').innerHTML = '<div class="scal-book" style="grid-column:1/-1" ontouchstart="scalSwipeStart(event)" ontouchend="scalSwipeEnd(event)"><span class="scal-ribbon"></span>'
     + '<button class="scal-corner prev" onclick="scalShift(-1)" aria-label="Previous week">‹ last week</button>'
     + '<button class="scal-corner next" onclick="scalShift(1)" aria-label="Next week">next week ›</button>'
@@ -11218,8 +11218,10 @@ function renderStudioCalDay(items) {
   if (lessons.length) h += '<div style="font-size:0.78rem;color:var(--muted);margin:10px 0 4px">🎻 Usual lessons this day (' + lessons.length + ')</div>'
     + '<div style="display:flex;flex-wrap:wrap;gap:4px 10px;font-size:0.8rem">' + lessons.map(function(s){ return '<span>' + esc(s.lessonTime || '') + ' ' + esc(s.name) + '</span>'; }).join('') + '</div>';
   else if (!tm.hol && !wk) h += '<div style="font-size:0.8rem;color:var(--muted);margin-top:8px">No usual lessons this day.</div>';
-  // Add your own entry
-  h += '<div style="margin-top:14px;border-top:1px dashed var(--warm);padding-top:10px">'
+  // Add your own entry: folded away until you tap "＋ Add to this day"
+  h += '<button onclick="scalAddOpen=!scalAddOpen;renderStudioCalDay()" style="margin-top:12px;background:#fff;border:1.5px dashed var(--viola);color:var(--viola);border-radius:999px;padding:7px 16px;font-family:\'Special Elite\',cursive;font-size:0.85rem;cursor:pointer">'
+    + (scalAddOpen ? '▴ Hide' : '＋ Add to this day or mark someone away ▾') + '</button>';
+  if (scalAddOpen) h += '<div style="margin-top:10px;border-top:1px dashed var(--warm);padding-top:10px">'
     + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">' + SCAL_KINDS.map(function(k) {
         const on = k.id === scalKind;
         return '<button onclick="scalKind=\'' + k.id + '\';renderStudioCalDay()" style="padding:5px 10px;border-radius:999px;font-family:\'Special Elite\',cursive;font-size:0.78rem;cursor:pointer;border:1.5px solid var(--viola);background:' + (on ? 'var(--viola)' : '#fff') + ';color:' + (on ? '#fff' : 'var(--ink)') + '">' + k.icon + ' ' + k.label + '</button>';
@@ -11319,14 +11321,20 @@ function scalEditDelete() {
   }
   scalEditRef = null; renderStudioCal();
 }
-function scalPick(ymd) { scalEditRef = null; scalSel = ymd; renderStudioCal(); const box = document.getElementById('scal-day'); if (box && box.scrollIntoView) box.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+function scalPick(ymd) { scalEditRef = null; scalAddOpen = false; scalSel = scalSel === ymd ? null : ymd; renderStudioCal(); const box = document.getElementById('scal-day'); if (box && box.scrollIntoView) box.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+function scalTapBlank(e) {
+  if (!scalSel) return;
+  if (e.target.closest('.scal-wday, .scal-cell, .scal-corner, textarea, button, a, input, select')) return;
+  scalSel = null; scalEditRef = null; scalAddOpen = false; renderStudioCal();
+}
 function scalShift(n) {
   if (scalMode === 'week') { scalWeek = new Date(scalWeek); scalWeek.setDate(scalWeek.getDate() + 7 * n); }
   else scalMonth = new Date(scalMonth.getFullYear(), scalMonth.getMonth() + n, 1);
   renderStudioCal();
 }
-function scalGoToday() { const t = effectiveNow(); scalMonth = new Date(t.getFullYear(), t.getMonth(), 1); scalWeek = scalMonday(t); scalSel = scalYmd(t); renderStudioCal(); }
+function scalGoToday() { const t = effectiveNow(); scalMonth = new Date(t.getFullYear(), t.getMonth(), 1); scalWeek = scalMonday(t); scalSel = null; scalEditRef = null; scalAddOpen = false; renderStudioCal(); }
 function openStudioCal() {
+  scalSel = null; scalEditRef = null; scalAddOpen = false;
   if (!scalMonth) { const t = effectiveNow(); scalMonth = new Date(t.getFullYear(), t.getMonth(), 1); }
   renderStudioCal();
   document.getElementById('scal-modal').classList.add('open');
