@@ -563,7 +563,11 @@
   .scal-toggle button { border: none; background: #fff; color: var(--ink); padding: 5px 14px; font-family: 'Special Elite', cursive; font-size: 0.8rem; cursor: pointer; }
   .scal-toggle button.on { background: var(--viola); color: #fff; }
   /* Week view: an open diary, days on the left page, notes on the right */
-  .scal-book { display: grid; grid-template-columns: 1fr 1fr; background: #f7f4ec; border: 1.5px solid #c9d3c5; border-radius: 10px; position: relative; box-shadow: 0 4px 14px rgba(5,39,11,0.12); }
+  .scal-corner { position: absolute; bottom: 0; z-index: 2; border: none; font-family: 'Special Elite', cursive; font-size: 0.78rem; color: var(--ink); cursor: pointer; padding: 22px 12px 8px; min-width: 110px; }
+  .scal-corner.prev { left: 0; text-align: left; border-radius: 0 0 0 10px; background: linear-gradient(45deg, #e3ddcc 0 46%, transparent 47%); }
+  .scal-corner.next { right: 0; text-align: right; border-radius: 0 0 10px 0; background: linear-gradient(-45deg, #e3ddcc 0 46%, transparent 47%); }
+  .scal-corner:active { filter: brightness(0.93); }
+  .scal-book { padding-bottom: 44px; display: grid; grid-template-columns: 1fr 1fr; background: #f7f4ec; border: 1.5px solid #c9d3c5; border-radius: 10px; position: relative; box-shadow: 0 4px 14px rgba(5,39,11,0.12); }
   .scal-book::before { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; margin-left: -1px; background: linear-gradient(90deg, rgba(0,0,0,0.12), rgba(0,0,0,0.02)); }
   .scal-ribbon { position: absolute; left: 50%; top: -2px; bottom: -14px; width: 7px; margin-left: -3px; background: var(--viola); border-radius: 0 0 3px 3px; opacity: 0.85; pointer-events: none; }
   .scal-page { padding: 12px 16px 14px; min-width: 0; }
@@ -11040,6 +11044,28 @@ function scalSaveNotes(el) {
   if (v.trim()) studioCalNotes[k] = v; else delete studioCalNotes[k];
   try { localStorage.setItem('studio_calendar_notes', JSON.stringify(studioCalNotes)); } catch (e) {}
 }
+// "Autumn 2 · week 6": the term this diary week falls in, counted in weeks from the
+// term's first week. A week in a holiday shows the holiday's name instead.
+function scalTermWeekLabel(mon) {
+  const days = []; for (let i = 0; i < 7; i++) { const d = new Date(mon); d.setDate(mon.getDate() + i); days.push(scalYmd(d)); }
+  const term = termDates.find(function(t){ return t.termStart && t.termEnd && days.some(function(y){ return y >= t.termStart && y <= t.termEnd; }); });
+  if (term) {
+    // Counted in your teaching weeks (Saturday to Wednesday), so it matches the Week tab
+    const sat = function(d){ const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 1) % 7)); return x; };
+    const n = Math.round((sat(mon) - sat(scalFromYmd(term.termStart))) / (7 * 86400000)) + 1;
+    return (term.label || 'Term') + ' · week ' + Math.max(1, n);
+  }
+  const hol = termDates.find(function(t){ return t.holidayStart && t.holidayEnd && days.some(function(y){ return y >= t.holidayStart && y <= t.holidayEnd; }); });
+  return hol ? '🌴 ' + (hol.label || 'Holiday') : '';
+}
+// Swipe the diary to turn the page
+let scalSwipeX = null;
+function scalSwipeStart(e) { scalSwipeX = e.touches && e.touches.length === 1 ? e.touches[0].clientX : null; }
+function scalSwipeEnd(e) {
+  if (scalSwipeX === null || !e.changedTouches) return;
+  const dx = e.changedTouches[0].clientX - scalSwipeX; scalSwipeX = null;
+  if (Math.abs(dx) > 70) scalShift(dx < 0 ? 1 : -1);
+}
 function renderStudioCalWeek() {
   const mon = scalWeek, sun = new Date(mon); sun.setDate(mon.getDate() + 6);
   const items = scalItems(scalYmd(mon), scalYmd(sun)), todayY = scalYmd(effectiveNow()), iw = scalIsoWeek(mon);
@@ -11063,8 +11089,10 @@ function renderStudioCalWeek() {
   };
   const key = scalWeekNotesKey();
   document.getElementById('scal-key').innerHTML = '<span>Tap a day to add to it · the right-hand page is for this week’s notes</span>';
-  document.getElementById('scal-grid').innerHTML = '<div class="scal-book" style="grid-column:1/-1"><span class="scal-ribbon"></span>'
-    + '<div class="scal-page scal-left"><div class="scal-page-head"><span>' + esc(monthLbl.toUpperCase()) + '</span><span style="font-size:0.7rem">week ' + iw.week + '</span></div>'
+  document.getElementById('scal-grid').innerHTML = '<div class="scal-book" style="grid-column:1/-1" ontouchstart="scalSwipeStart(event)" ontouchend="scalSwipeEnd(event)"><span class="scal-ribbon"></span>'
+    + '<button class="scal-corner prev" onclick="scalShift(-1)" aria-label="Previous week">‹ last week</button>'
+    + '<button class="scal-corner next" onclick="scalShift(1)" aria-label="Next week">next week ›</button>'
+    + '<div class="scal-page scal-left"><div class="scal-page-head"><span>' + esc(monthLbl.toUpperCase()) + '</span><span style="font-size:0.72rem;letter-spacing:0.02em">' + esc(scalTermWeekLabel(mon) || ('week ' + iw.week)) + '</span></div>'
     + [0, 1, 2].map(day).join('')
     + '<div class="scal-wpair">' + day(3) + day(4) + '</div></div>'
     + '<div class="scal-page"><div class="scal-page-head"><span>' + esc(sun.toLocaleDateString('en-GB', { month: 'long' }).toUpperCase()) + '</span><span style="font-size:0.7rem">weekend</span></div>'
@@ -11139,6 +11167,8 @@ function scalLessonsOn(d) {
 function renderStudioCal() {
   const mb = document.getElementById('scal-mode-month'), wb = document.getElementById('scal-mode-week');
   if (mb) mb.classList.toggle('on', scalMode !== 'week'); if (wb) wb.classList.toggle('on', scalMode === 'week');
+  // In Week view the pages turn at the bottom corners, like a diary
+  document.querySelectorAll('#scal-modal .scal-nav').forEach(function(b){ b.style.visibility = scalMode === 'week' ? 'hidden' : ''; });
   if (scalMode === 'week') { if (!scalWeek) scalWeek = scalMonday(effectiveNow()); renderStudioCalWeek(); return; }
   const first = new Date(scalMonth.getFullYear(), scalMonth.getMonth(), 1);
   const start = new Date(first); start.setDate(1 - ((first.getDay() + 6) % 7));   // back to Monday
