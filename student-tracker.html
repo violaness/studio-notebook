@@ -1775,7 +1775,7 @@ snApplyTheme();
   </div>
 </div>
 
-<!-- INVOICE MODAL - check the lines, add extras, then make the invoice -->
+<!-- INVOICE MODAL - check the lines, add extras, then save them for later or make the invoice -->
 <div class="modal-overlay" id="invoice-modal">
   <div class="modal">
     <h2>🧾 <span id="inv-pupil-name"></span></h2>
@@ -1795,6 +1795,7 @@ snApplyTheme();
     </div>
     <div class="modal-actions">
       <button class="btn-ghost" onclick="closeInvoiceModal()">Cancel</button>
+      <button class="btn-ghost" onclick="saveInvoiceExtras()" style="flex:1;border-color:var(--viola);color:var(--viola);font-weight:700">💾 Save for later</button>
       <button class="btn-primary" onclick="confirmInvoice()">🧾 Make invoice</button>
     </div>
   </div>
@@ -4734,12 +4735,15 @@ function renderDetail(s, preserveTab = false) {
 
 // ── REQUESTED ABSENCES ────────────────────────────────────────────────────
 function absencesHTML(s) {
-  const absences = (s.absences || []).slice().sort(function(a,b){ return a.date.localeCompare(b.date); });
+  // Keep each absence's place in s.absences, so ✏️ and × change the right one after sorting
+  const absences = (s.absences || []).map(function(ab, i){ return { ab: ab, i: i }; })
+    .sort(function(a,b){ return a.ab.date.localeCompare(b.ab.date); });
   if (absences.length === 0) {
     return '<p style="color:var(--muted);font-size:0.85rem;font-style:italic">No absences noted.</p>';
   }
   const today = new Date(); today.setHours(0,0,0,0);
-  return absences.map(function(ab, i) {
+  return absences.map(function(item) {
+    var ab = item.ab, i = item.i;
     var d = new Date(ab.date);
     var isPast = d < today;
     var daysAway = Math.round((d - today) / (1000*60*60*24));
@@ -4756,6 +4760,8 @@ function absencesHTML(s) {
       fillBtn = '<button onclick="openFillSlotModal(\'' + s.id + '\',' + i + ',\'' + ab.date + '\',\'' + (s.lessonTime||'') + '\',\'' + dayName + '\')" '
         + 'style="background:var(--string);color:var(--ink);border:none;border-radius:6px;padding:4px 9px;font-family:\'Special Elite\',cursive;font-size:0.72rem;font-weight:700;cursor:pointer;flex-shrink:0;white-space:nowrap">Fill slot</button>';
     }
+    var editBtn = '<button onclick="editAbsenceNote(\'' + s.id + '\',' + i + ')" title="Edit note" '
+      + 'style="background:none;border:none;cursor:pointer;font-size:0.95rem;padding:2px 4px;line-height:1;flex-shrink:0">✏️</button>';
     var removeBtn = '<button onclick="removeAbsence(\'' + s.id + '\',' + i + ')" '
       + 'style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:1rem;padding:2px 4px;line-height:1;flex-shrink:0">\u00d7</button>';
     var row = '<div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--warm);' + (isPast ? 'opacity:0.45' : '') + '">'
@@ -4763,6 +4769,7 @@ function absencesHTML(s) {
       + label + soonTag + noteSpan
       + '</span>'
       + fillBtn
+      + editBtn
       + removeBtn
       + '</div>';
     return row;
@@ -4864,6 +4871,8 @@ function requestedMovesHTML(s) {
       if (mv.toTime) toLabel += ' \u00b7 ' + mv.toTime;
     }
     var noteSpan = mv.note ? '<span style="color:var(--muted);font-size:0.82rem"> - ' + esc(mv.note) + '</span>' : '';
+    var editBtn = '<button onclick="editMoveNote(\'' + s.id + '\',' + origIdx + ')" title="Edit note" '
+      + 'style="background:none;border:none;cursor:pointer;font-size:0.95rem;padding:2px 4px;line-height:1;flex-shrink:0">✏️</button>';
     var removeBtn = '<button onclick="removeRequestedMove(\'' + s.id + '\',' + origIdx + ')" '
       + 'style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:1rem;padding:2px 4px;line-height:1;flex-shrink:0">\u00d7</button>';
     return '<div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--warm);' + (isPast ? 'opacity:0.45' : '') + '">'
@@ -4872,9 +4881,28 @@ function requestedMovesHTML(s) {
       + (toLabel ? ' <span style="color:var(--viola)">\u2192 ' + toLabel + '</span>' : '')
       + noteSpan
       + '</span>'
+      + editBtn
       + removeBtn
       + '</div>';
   }).join('');
+}
+
+// ✏️ Change the note on an absence or a lesson move (fix a typo, add detail)
+function editAbsenceNote(id, idx) {
+  const s = getStudent(id); if (!s || !s.absences || !s.absences[idx]) return;
+  const ab = s.absences[idx];
+  const v = prompt('Note for this absence:', ab.note || '');
+  if (v === null) return;
+  ab.note = v.trim();
+  save(); renderDetail(s);
+}
+function editMoveNote(id, idx) {
+  const s = getStudent(id); if (!s || !s.requestedMoves || !s.requestedMoves[idx]) return;
+  const mv = s.requestedMoves[idx];
+  const v = prompt('Note for this lesson move:', mv.note || '');
+  if (v === null) return;
+  mv.note = v.trim();
+  save(); renderDetail(s);
 }
 
 function addRequestedMove(id) {
@@ -11172,11 +11200,41 @@ function scalItems(from, to) {
   return out;
 }
 // Regular lessons on a date (not in a holiday, not marked absent)
+// Fortnightly pupils: is this their week off?
+// 1. You tapped "Not this week" for them in that week: off.
+// 2. Otherwise go by the nearest week we know about, either a week you marked
+//    "Not this week" (off) or a lesson in their log (on), and count alternate
+//    weeks from there. With nothing to go on, they're shown.
+function scalFortnightOff(s, d) {
+  if (s.frequency !== 'fortnightly') return false;
+  const wk = teachingWeekKey(d);
+  if ((skippedWeeks[wk] || []).indexOf(s.id) >= 0) return true;
+  const target = scalFromYmd(wk); let best = null;
+  const consider = function(key, off) {
+    const k = scalFromYmd(key); if (!k) return;
+    const diff = Math.round((target - k) / (7 * 86400000));
+    if (!best || Math.abs(diff) < Math.abs(best.diff)) best = { diff: diff, off: off };
+  };
+  Object.keys(skippedWeeks).forEach(function(k){ if ((skippedWeeks[k] || []).indexOf(s.id) >= 0) consider(k, true); });
+  (s.log || []).forEach(function(e) {
+    if (!(e.text || e.attendance)) return;
+    const y = scalLogYmd(e.date); if (y) consider(teachingWeekKey(scalFromYmd(y)), false);
+  });
+  if (!best) return false;
+  const even = Math.abs(best.diff) % 2 === 0;
+  return even ? best.off : !best.off;
+}
+// Fortnightly pupils left out of a day because it's their week off
+function scalFortnightOffOn(d) {
+  const dn = DAY_NAMES[d.getDay()];
+  return students.filter(function(s){ return !s.retired && s.lessonDay === dn && scalFortnightOff(s, d); });
+}
 function scalLessonsOn(d) {
   const ymd = scalYmd(d), dn = DAY_NAMES[d.getDay()];
   if (scalTermOn(ymd).hol) return [];
   return students.filter(function(s) {
     if (s.retired || s.lessonDay !== dn) return false;
+    if (scalFortnightOff(s, d)) return false;
     if ((s.absences || []).some(function(a){ return a.date === ymd; })) return false;
     if ((s.requestedMoves || []).some(function(m){ return m.fromDate === ymd; })) return false;
     return true;
@@ -11233,6 +11291,8 @@ function renderStudioCalDay(items) {
       + (it.mine ? '<button onclick="scalRemove(\'' + it.mine + '\')" title="Remove" style="background:none;border:none;color:#c0392b;font-size:1rem;cursor:pointer">✕</button>'
         : it.sid ? '<button onclick="closeStudioCal();openStudentFrom(\'' + it.sid + '\',\'roster\')" class="scal-small" style="font-size:0.7rem">Open</button>' : '') + '</div>';
   }).join('');
+  const offFn = (tm.hol || wk) ? [] : scalFortnightOffOn(d);
+  if (offFn.length) h += '<div style="font-size:0.75rem;color:var(--muted);margin:8px 0 0">Fortnightly, not this week: ' + offFn.map(function(s){ return esc(s.name); }).join(', ') + '</div>';
   if (lessons.length) h += '<div style="font-size:0.78rem;color:var(--muted);margin:10px 0 4px">🎻 Usual lessons this day (' + lessons.length + ')</div>'
     + '<div style="display:flex;flex-wrap:wrap;gap:4px 10px;font-size:0.8rem">' + lessons.map(function(s){ return '<span>' + esc(s.lessonTime || '') + ' ' + esc(s.name) + '</span>'; }).join('') + '</div>';
   else if (!tm.hol && !wk) h += '<div style="font-size:0.8rem;color:var(--muted);margin-top:8px">No usual lessons this day.</div>';
@@ -14750,7 +14810,7 @@ function renderBilling() {
     } else paidBtnW = null;
     const noteSpan = function(t, c) { return '<span style="display:block;font-size:0.66rem;font-weight:400;color:' + c + '">' + t + '</span>'; };
     const rentNote = ((s.rental && s.rental.on && s.rental.fee) ? noteSpan('incl. £' + s.rental.fee + ' rental', 'var(--deep)') : '')
-      + (manualAmt ? noteSpan('incl. ' + money(manualAmt) + (manualAmt < 0 ? ' adjustment' : ' extras'), 'var(--deep)') : '')
+      + invManual(s, block).filter(function(l){ return l.amt; }).map(function(l){ return noteSpan((l.amt < 0 ? '− ' : '+ ') + money(Math.abs(l.amt)) + ' ' + esc(l.text), 'var(--deep)'); }).join('')
       + arrLines.map(function(l){ return noteSpan('+ ' + money(l.amt) + ' ' + esc(l.text), '#b7791f'); }).join('');
     const famList = invFamily(s);
     const famNote = famList.length > 1
@@ -14796,7 +14856,7 @@ function renderBilling() {
       '<span style="flex:0 0 auto;width:2em;height:2em;display:flex;align-items:center;justify-content:center;background:var(--tech-bg);border:1.5px solid var(--tech-bd);border-radius:10px;font-size:1rem;font-weight:800;color:var(--deep)">' + n + '</span>' +
       '<span onclick="showBillingDates(\'' + s.id + '\',' + chosen + ')" title="Tap to see their lesson dates" style="font-size:0.92rem;color:var(--ink);line-height:1.2;min-width:0;cursor:pointer;text-decoration:underline;text-decoration-color:var(--warm);text-underline-offset:3px">' + instrDot(s.instrument) + esc(s.name) + (s.scheme === 'latestarter' ? ' <span style="font-size:0.65rem;background:#fff3e0;color:#b7791f;border-radius:999px;padding:1px 6px;white-space:nowrap">Late Starter</span>' : '') + famNote + sentNote + paidLine + flag + '</span>' +
       owed +
-      (famBill ? '<button onclick="openInvoiceModal(\'' + s.id + '\')" title="Make invoice" style="flex:0 0 auto;padding:4px 7px;border-radius:999px;cursor:pointer;border:1.5px solid var(--tech-bd);background:var(--tech-bg);font-size:0.95rem;line-height:1">🧾</button>' : '') +
+      ((famBill || (rate && !s.paysWeekly)) ? '<button onclick="openInvoiceModal(\'' + s.id + '\')" title="Add extras or make invoice" style="flex:0 0 auto;padding:4px 7px;border-radius:999px;cursor:pointer;border:1.5px solid var(--tech-bd);background:var(--tech-bg);font-size:0.95rem;line-height:1">🧾</button>' : '') +
       thanksPill + (paidBtnW || paidBtn) +
     '</div>';
   }).join('');
@@ -15929,6 +15989,19 @@ function invUpdateTotal() {
   const arr = Array.prototype.reduce.call(document.querySelectorAll('#inv-arrears .inv-arr:checked'), function(a, c){ return a + (parseFloat(c.dataset.amt) || 0); }, 0);
   const base = invFamily(s).reduce(function(a, m){ return a + invSum(invBaseLines(m, block)); }, 0);
   document.getElementById('inv-total').textContent = invPounds(base + invSum(invExtraLines()) + arr);
+}
+// 💾 Keep the extra lines (e.g. a string sold mid-term) without making the invoice.
+// They stay on this pupil's bill and go on the invoice at the end of the half-term,
+// including when you use All invoices.
+function saveInvoiceExtras() {
+  if (!invoiceDraft) return;
+  const s = getStudent(invoiceDraft.pupilId); const block = termBlocks()[invoiceDraft.blockIdx];
+  if (!s || !block) return;
+  const k = billingKey(block);
+  (invoiceExtras[k] = invoiceExtras[k] || {})[s.id] = { manual: invExtraLines(), arrears: invCheckedArrears() };
+  save();
+  closeInvoiceModal();
+  renderBilling();
 }
 function confirmInvoice() {
   if (!invoiceDraft) return;
