@@ -11136,9 +11136,9 @@ function scalItems(from, to) {
       if (bm[1] === '02' && dd === '29' && new Date(y, 1, 29).getMonth() !== 1) dd = '28';
       add(y + '-' + bm[1] + '-' + dd, { cls: 'bday', icon: '🎂', text: s.name + '’s birthday', sid: s.id });
     }
-    (s.events || []).forEach(function(e) { add(e.date, { cls: 'ev', icon: peventIcon(e.kind), text: s.name + ': ' + (e.name || ''), sid: s.id }); });
+    (s.events || []).forEach(function(e) { add(e.date, { cls: 'ev', icon: peventIcon(e.kind), text: s.name + ': ' + (e.name || ''), sid: s.id, evId: e.id }); });
     const seen = {};
-    (s.absences || []).forEach(function(a) { seen[a.date] = 1; add(a.date, { cls: 'abs', icon: '❌', text: s.name + ' away' + (a.note ? ' (' + a.note + ')' : ''), sid: s.id }); });
+    (s.absences || []).forEach(function(a) { seen[a.date] = 1; add(a.date, { cls: 'abs', icon: '❌', text: s.name + ' away' + (a.note ? ' (' + a.note + ')' : ''), sid: s.id, absDate: a.date }); });
     (s.log || []).forEach(function(l) {
       if (!l.attendance || l.attendance === 'present') return;
       const d = scalLogYmd(l.date); if (!d || seen[d]) return;
@@ -11208,7 +11208,10 @@ function renderStudioCalDay(items) {
     + (tm.hol ? '🌴 ' + esc(tm.hol.label || 'Holiday') : tm.term ? '📚 ' + esc(tm.term.label || 'Term') : 'Not in a term you’ve entered')
     + (wk ? ' · your weekend' : '') + '</div>';
   h += list.map(function(it) {
+    const ref = it.mine ? 'mine|' + it.mine : it.evId ? 'ev|' + it.sid + '|' + it.evId : it.absDate ? 'abs|' + it.sid + '|' + it.absDate : '';
+    if (ref && scalEditRef === ref) return scalEditFormHTML(it, ref);
     return '<div class="scal-row"><span>' + it.icon + '</span><span style="flex:1">' + esc(it.text) + (it.time ? ' · ' + esc(it.time) : '') + '</span>'
+      + (ref ? '<button onclick="scalEditRef=\'' + ref + '\';renderStudioCalDay()" title="Edit" class="scal-small" style="font-size:0.72rem">✏️ Edit</button>' : '')
       + (it.mine ? '<button onclick="scalRemove(\'' + it.mine + '\')" title="Remove" style="background:none;border:none;color:#c0392b;font-size:1rem;cursor:pointer">✕</button>'
         : it.sid ? '<button onclick="closeStudioCal();openStudentFrom(\'' + it.sid + '\',\'roster\')" class="scal-small" style="font-size:0.7rem">Open</button>' : '') + '</div>';
   }).join('');
@@ -11234,7 +11237,89 @@ function renderStudioCalDay(items) {
     + '</div>';
   box.innerHTML = h;
 }
-function scalPick(ymd) { scalSel = ymd; renderStudioCal(); const box = document.getElementById('scal-day'); if (box && box.scrollIntoView) box.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+// ✏️ Editing anything on a day: your own entries, pupils' events and absences
+let scalEditRef = null;
+function scalEditFormHTML(it, ref) {
+  const p = ref.split('|'), lab = function(t){ return '<label style="display:block;font-size:0.7rem;color:var(--muted);margin:6px 0 2px">' + t + '</label>'; };
+  let f = '';
+  if (p[0] === 'mine') {
+    const e = studioCal.find(function(x){ return x.id === p[1]; }) || {};
+    f = lab('Kind') + '<select id="sce-kind" style="width:100%;font-family:\'Special Elite\',cursive">' + SCAL_KINDS.map(function(k){ return '<option value="' + k.id + '"' + (k.id === e.kind ? ' selected' : '') + '>' + k.icon + ' ' + k.label + '</option>'; }).join('') + '</select>'
+      + lab('What is it?') + '<input type="text" id="sce-text" value="' + esc(e.title || '') + '" style="width:100%;box-sizing:border-box">'
+      + '<div style="display:flex;gap:8px"><div style="flex:1">' + lab('Date') + '<input type="date" id="sce-date" value="' + esc(e.date || '') + '" style="width:100%;box-sizing:border-box"></div>'
+      + '<div style="flex:1">' + lab('Time (optional)') + '<input type="time" id="sce-time" value="' + esc(e.time || '') + '" style="width:100%;box-sizing:border-box"></div></div>';
+  } else if (p[0] === 'ev') {
+    const s = getStudent(p[1]), e = s && (s.events || []).find(function(x){ return x.id === p[2]; }) || {};
+    f = '<div style="font-size:0.8rem;margin-bottom:2px">' + esc(s ? s.name : '') + '</div>'
+      + lab('Kind') + '<select id="sce-kind" style="width:100%;font-family:\'Special Elite\',cursive">' + PEVENT_KINDS.map(function(k){ return '<option value="' + k.id + '"' + (k.id === e.kind ? ' selected' : '') + '>' + k.icon + ' ' + k.label + '</option>'; }).join('') + '</select>'
+      + lab('What is it?') + '<input type="text" id="sce-text" value="' + esc(e.name || '') + '" style="width:100%;box-sizing:border-box">'
+      + lab('Date') + '<input type="date" id="sce-date" value="' + esc(e.date || '') + '" style="width:100%;box-sizing:border-box">';
+  } else {
+    const s = getStudent(p[1]), a = s && (s.absences || []).find(function(x){ return x.date === p[2]; }) || {};
+    f = '<div style="font-size:0.8rem;margin-bottom:2px">❌ ' + esc(s ? s.name : '') + ' away</div>'
+      + lab('Date') + '<input type="date" id="sce-date" value="' + esc(a.date || '') + '" style="width:100%;box-sizing:border-box">'
+      + lab('Note') + '<input type="text" id="sce-text" value="' + esc(a.note || '') + '" style="width:100%;box-sizing:border-box">';
+  }
+  return '<div class="scal-row" style="display:block;background:#fbfaf6;border:1.5px solid var(--viola);border-radius:10px;padding:8px 10px;margin:4px 0">' + f
+    + '<div style="display:flex;gap:8px;justify-content:space-between;align-items:center;margin-top:10px;flex-wrap:wrap">'
+    + '<button onclick="scalEditDelete()" style="background:none;border:none;color:#c0392b;font-family:\'Special Elite\',cursive;font-size:0.8rem;cursor:pointer;text-decoration:underline">🗑 Delete</button>'
+    + '<span style="display:flex;gap:8px"><button onclick="scalEditRef=null;renderStudioCalDay()" class="scal-small">Cancel</button>'
+    + '<button onclick="scalEditSave()" style="background:var(--viola);color:#fff;border:none;border-radius:10px;padding:6px 16px;font-family:\'Special Elite\',cursive;cursor:pointer">Save</button></span></div></div>';
+}
+function scalEditSave() {
+  if (!scalEditRef) return;
+  const p = scalEditRef.split('|'), v = function(id){ const el = document.getElementById(id); return el ? el.value.trim() : ''; };
+  const date = v('sce-date'); if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { alert('Pick a date first.'); return; }
+  if (p[0] === 'mine') {
+    const e = studioCal.find(function(x){ return x.id === p[1]; }); if (!e) return;
+    const k = SCAL_KINDS.find(function(x){ return x.id === v('sce-kind'); });
+    e.kind = v('sce-kind') || e.kind; e.title = v('sce-text') || (k ? k.label : e.title); e.date = date; e.time = v('sce-time');
+    saveStudioCal();
+  } else {
+    const s = getStudent(p[1]); if (!s) return;
+    if (p[0] === 'ev') {
+      const e = (s.events || []).find(function(x){ return x.id === p[2]; }); if (!e) return;
+      e.kind = v('sce-kind') || e.kind; e.name = v('sce-text') || e.name; e.date = date;
+    } else {
+      const a = (s.absences || []).find(function(x){ return x.date === p[2]; }); if (!a) return;
+      if (date !== a.date && s.absences.some(function(x){ return x !== a && x.date === date; })) { alert(s.name + ' is already marked away that day.'); return; }
+      if (date !== a.date) {
+        // A new date: take the "away" mark off the old lesson and put it on the new one
+        scalClearAwayMark(s, a.date);
+        s.absences = s.absences.filter(function(x){ return x !== a; });
+        addAbsenceFor(s, date, v('sce-text'));
+      } else a.note = v('sce-text');
+    }
+    save();
+    try { renderToday(); renderWeek(); } catch (e) {}
+  }
+  scalEditRef = null; scalSel = date;
+  const nd = scalFromYmd(date);
+  if (scalMode === 'week') scalWeek = scalMonday(nd); else scalMonth = new Date(nd.getFullYear(), nd.getMonth(), 1);
+  renderStudioCal();
+}
+// Same as removing an absence on the pupil page: clear the automatic "away" mark on that lesson
+function scalClearAwayMark(s, ymd) {
+  if (!s.log) return;
+  const d = scalFromYmd(ymd); if (!d) return;
+  const entry = s.log.find(function(e){ return e.date === d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); });
+  if (entry && entry.attendance === 'absent-notice') entry.attendance = '';
+}
+function scalEditDelete() {
+  if (!scalEditRef) return;
+  const p = scalEditRef.split('|');
+  if (!confirm('Delete this from the calendar?')) return;
+  if (p[0] === 'mine') { studioCal = studioCal.filter(function(x){ return x.id !== p[1]; }); saveStudioCal(); }
+  else {
+    const s = getStudent(p[1]); if (!s) return;
+    if (p[0] === 'ev') s.events = (s.events || []).filter(function(x){ return x.id !== p[2]; });
+    else { s.absences = (s.absences || []).filter(function(x){ return x.date !== p[2]; }); scalClearAwayMark(s, p[2]); }
+    save();
+    try { renderToday(); renderWeek(); } catch (e) {}
+  }
+  scalEditRef = null; renderStudioCal();
+}
+function scalPick(ymd) { scalEditRef = null; scalSel = ymd; renderStudioCal(); const box = document.getElementById('scal-day'); if (box && box.scrollIntoView) box.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
 function scalShift(n) {
   if (scalMode === 'week') { scalWeek = new Date(scalWeek); scalWeek.setDate(scalWeek.getDate() + 7 * n); }
   else scalMonth = new Date(scalMonth.getFullYear(), scalMonth.getMonth() + n, 1);
