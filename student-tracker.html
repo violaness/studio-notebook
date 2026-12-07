@@ -11369,7 +11369,8 @@ function scalShift(n) {
 function scalGoToday() { const t = effectiveNow(); scalMonth = new Date(t.getFullYear(), t.getMonth(), 1); scalWeek = scalMonday(t); scalSel = null; scalEditRef = null; scalAddOpen = false; renderStudioCal(); }
 function openStudioCal() {
   scalSel = null; scalEditRef = null; scalAddOpen = false;
-  if (!scalMonth) { const t = effectiveNow(); scalMonth = new Date(t.getFullYear(), t.getMonth(), 1); }
+  // Always open on now: this week in Week view, this month in Month view
+  const t = effectiveNow(); scalMonth = new Date(t.getFullYear(), t.getMonth(), 1); scalWeek = scalMonday(t);
   renderStudioCal();
   document.getElementById('scal-modal').classList.add('open');
 }
