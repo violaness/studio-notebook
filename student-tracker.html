@@ -582,6 +582,10 @@
   .scal-wline { display: block; font-size: 0.78rem; line-height: 1.35; margin-top: 2px; }
   .scal-wless { display: grid; grid-auto-flow: column; grid-template-columns: 1fr 1fr; gap: 1px 12px; font-size: 0.8rem; line-height: 1.45; margin: 4px 0 2px; }
   .scal-wless b { font-weight: 400; color: var(--muted); margin-right: 3px; }
+  .scal-wless .off { color: #9a9a9a; }
+  .scal-wless .off i { font-style: normal; font-size: 0.68rem; }
+  .scal-name { text-decoration: underline; text-decoration-color: rgba(0,0,0,0.2); text-underline-offset: 2px; cursor: pointer; }
+  .scal-name:active { color: var(--viola); }
   .scal-wpair .scal-wday { min-height: 64px; }
   /* Left page: Mon, Tue and Wed share out the height; Thu/Fri stay a small strip */
   .scal-left { display: flex; flex-direction: column; }
@@ -11157,16 +11161,22 @@ function renderStudioCalWeek() {
   // Teaching days (Sat to Wed) list their lessons in two columns; Thu and Fri are a small strip
   const day = function(off) {
     const d = new Date(mon); d.setDate(mon.getDate() + off);
-    const y = scalYmd(d), tm = scalTermOn(y), list = items[y] || [];
-    const wk = d.getDay() === 4 || d.getDay() === 5, les = (tm.hol || wk) ? [] : scalLessonsOn(d), n = les.length;
+    const y = scalYmd(d), tm = scalTermOn(y); let list = items[y] || [];
+    const wk = d.getDay() === 4 || d.getDay() === 5, ds = (tm.hol || wk) ? { slots: [], count: 0 } : scalDaySlots(d), n = ds.count, ns = ds.slots.length;
+    // Absences and moves for pupils already shown in a slot don't need a line of their own
+    const inSlot = {}; ds.slots.forEach(function(x){ inSlot[x.s.id] = 1; });
+    list = list.filter(function(it){ return !((it.cls === 'abs' || it.cls === 'mv') && it.sid && inSlot[it.sid]); });
     const cls = ['scal-wday', y === todayY ? 'today' : '', y === scalSel ? 'sel' : '', tm.hol ? 'hol' : '', wk ? 'wkend' : ''].filter(Boolean).join(' ');
     return '<button class="' + cls + '" onclick="scalPick(\'' + y + '\')">'
       + '<div class="scal-wlbl">' + d.toLocaleDateString('en-GB', { weekday: 'long' }) + '<br><b>' + d.getDate() + '</b>'
       + (n ? ' <span style="float:right;font-size:0.68rem;color:var(--muted)">🎻 ' + n + ' lesson' + (n === 1 ? '' : 's') + '</span>' : '')
       + (tm.hol && tm.hol.holidayStart === y ? ' <span style="float:right;font-size:0.68rem;color:#5b4a1c">🌴 ' + esc(tm.hol.label || 'Holiday') + '</span>' : '')
       + (tm.term && tm.term.termStart === y ? ' <span style="float:right;font-size:0.68rem;color:var(--viola)">▶ ' + esc(tm.term.label || 'Term') + '</span>' : '') + '</div>'
-      + (n ? '<span class="scal-wless" style="grid-template-rows:repeat(' + Math.ceil(n / 2) + ',auto)">' + les.map(function(s){ return '<span><b>' + esc(s.lessonTime || '') + '</b> ' + esc(s.name) + '</span>'; }).join('') + '</span>' : '')
-      + list.map(function(it){ return '<span class="scal-wline">' + it.icon + ' ' + esc(it.text) + (it.time ? ' · ' + esc(it.time) : '') + '</span>'; }).join('')
+      + (ns ? '<span class="scal-wless" style="grid-template-rows:repeat(' + Math.ceil(ns / 2) + ',auto)">' + ds.slots.map(function(x) {
+          if (x.state === 'off') return '<span class="off"><b>' + esc(x.time) + '</b> <s>' + scalNameLink(x.s) + '</s> <i>' + esc(x.why) + '</i></span>';
+          return '<span><b>' + esc(x.time) + '</b> ' + (x.state === 'in' ? '➡️ ' : '') + scalNameLink(x.s) + '</span>';
+        }).join('') + '</span>' : '')
+      + list.map(function(it){ return '<span class="scal-wline">' + it.icon + ' ' + scalItemText(it) + (it.time ? ' · ' + esc(it.time) : '') + '</span>'; }).join('')
       + '</button>';
   };
   const key = scalWeekNotesKey();
@@ -11285,6 +11295,41 @@ function scalLessonsOn(d) {
     return true;
   }).sort(function(a, b){ return String(a.lessonTime || '').localeCompare(String(b.lessonTime || '')); });
 }
+// A day's timetable in time order: usual lessons, lessons moved in (➡️), and
+// usual lessons that aren't happening (away, cancelled or moved out) crossed out
+// in their slot, so the gaps show. count = lessons actually happening.
+function scalDaySlots(d) {
+  const ymd = scalYmd(d), dn = DAY_NAMES[d.getDay()], slots = [];
+  if (scalTermOn(ymd).hol) return { slots: slots, count: 0 };
+  const ld = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  const short = function(iso){ const x = scalFromYmd(iso); return x ? x.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) : ''; };
+  students.forEach(function(s) {
+    if (s.retired) return;
+    (s.requestedMoves || []).forEach(function(m) {
+      if (m.toDate === ymd) slots.push({ s: s, time: m.toTime || s.lessonTime || '', state: 'in' });
+    });
+    if (s.lessonDay !== dn || scalFortnightOff(s, d)) return;
+    const mv = (s.requestedMoves || []).find(function(m){ return m.fromDate === ymd; });
+    if (mv) { slots.push({ s: s, time: s.lessonTime || '', state: 'off', why: '🔁 ' + (mv.toDate ? 'to ' + short(mv.toDate) : 'moved') }); return; }
+    const ab = (s.absences || []).find(function(a){ return a.date === ymd; });
+    const le = (s.log || []).find(function(e){ return e.date === ld && ABSENCE_TYPES[e.attendance]; });
+    const ty = ab ? ((ab.type && ABSENCE_TYPES[ab.type]) ? ab.type : 'absent-notice') : le ? le.attendance : null;
+    if (ty) { slots.push({ s: s, time: s.lessonTime || '', state: 'off', why: ABSENCE_TYPES[ty].icon + ' ' + ABSENCE_TYPES[ty].short }); return; }
+    slots.push({ s: s, time: s.lessonTime || '', state: 'on' });
+  });
+  slots.sort(function(a, b){ return String(a.time).localeCompare(String(b.time)); });
+  return { slots: slots, count: slots.filter(function(x){ return x.state !== 'off'; }).length };
+}
+// An item's words, with the pupil's name (where it starts with it) tappable
+function scalItemText(it) {
+  const s = it.sid ? getStudent(it.sid) : null;
+  if (s && it.text.indexOf(s.name) === 0) return scalNameLink(s) + esc(it.text.slice(s.name.length));
+  return esc(it.text);
+}
+// A pupil's name you can tap to go to their page
+function scalNameLink(s) {
+  return '<span class="scal-name" onclick="event.stopPropagation();closeStudioCal();openStudentFrom(\'' + s.id + '\',\'roster\')">' + esc(s.name) + '</span>';
+}
 function renderStudioCal() {
   const mb = document.getElementById('scal-mode-month'), wb = document.getElementById('scal-mode-week');
   if (mb) mb.classList.toggle('on', scalMode !== 'week'); if (wb) wb.classList.toggle('on', scalMode === 'week');
@@ -11306,7 +11351,7 @@ function renderStudioCal() {
   for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
     const y = scalYmd(d), tm = scalTermOn(y), list = items[y] || [];
     const wk = d.getDay() === 4 || d.getDay() === 5;   // Thursday and Friday: your weekend
-    const n = (tm.hol || wk) ? 0 : scalLessonsOn(d).length;
+    const n = (tm.hol || wk) ? 0 : scalDaySlots(d).count;
     const cls = ['scal-cell', d.getMonth() !== first.getMonth() ? 'out' : '', tm.hol ? 'hol' : tm.term ? 'term' : '', wk && !tm.hol ? 'wkend' : '', y === todayY ? 'today' : '', y === scalSel ? 'sel' : ''].filter(Boolean).join(' ');
     const chips = (tm.hol && tm.hol.holidayStart === y ? '<span class="scal-chip hol">' + esc(tm.hol.label || 'Holiday') + '</span>' : '')
       + (tm.term && tm.term.termStart === y ? '<span class="scal-chip hol" style="background:color-mix(in srgb, var(--string) 30%, #fff);color:var(--ink)">▶ ' + esc(tm.term.label || 'Term') + '</span>' : '')
@@ -11339,7 +11384,7 @@ function renderStudioCalDay(items) {
   const offFn = (tm.hol || wk) ? [] : scalFortnightOffOn(d);
   if (offFn.length) h += '<div style="font-size:0.75rem;color:var(--muted);margin:8px 0 0">Fortnightly, not this week: ' + offFn.map(function(s){ return esc(s.name); }).join(', ') + '</div>';
   if (lessons.length) h += '<div style="font-size:0.78rem;color:var(--muted);margin:10px 0 4px">🎻 Usual lessons this day (' + lessons.length + ')</div>'
-    + '<div style="display:flex;flex-wrap:wrap;gap:4px 10px;font-size:0.8rem">' + lessons.map(function(s){ return '<span>' + esc(s.lessonTime || '') + ' ' + esc(s.name) + '</span>'; }).join('') + '</div>';
+    + '<div style="display:flex;flex-wrap:wrap;gap:4px 10px;font-size:0.8rem">' + lessons.map(function(s){ return '<span>' + esc(s.lessonTime || '') + ' ' + scalNameLink(s) + '</span>'; }).join('') + '</div>';
   else if (!tm.hol && !wk) h += '<div style="font-size:0.8rem;color:var(--muted);margin-top:8px">No usual lessons this day.</div>';
   // Add your own entry: folded away until you tap "＋ Add to this day"
   h += '<button onclick="scalAddOpen=!scalAddOpen;renderStudioCalDay()" style="margin-top:12px;background:#fff;border:1.5px dashed var(--viola);color:var(--viola);border-radius:999px;padding:7px 16px;font-family:\'Special Elite\',cursive;font-size:0.85rem;cursor:pointer">'
