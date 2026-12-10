@@ -1775,7 +1775,7 @@ snApplyTheme();
   </div>
 </div>
 
-<!-- INVOICE MODAL - check the lines, add extras, then save them for later or make the invoice -->
+<!-- INVOICE MODAL - check the lines, add extras, then make the invoice -->
 <div class="modal-overlay" id="invoice-modal">
   <div class="modal">
     <h2>🧾 <span id="inv-pupil-name"></span></h2>
@@ -2842,6 +2842,7 @@ let movingStudentId = null;
 
 // ── PERSISTENCE ───────────────────────────────────────────────────────────
 function save() {
+  try { absenceTypesFollowLog(); } catch (e) {}
   localStorage.setItem('studio_students',          JSON.stringify(students));
   try { renderUrgentBanner(); } catch (e) {}
   localStorage.setItem('studio_custom_chips',      JSON.stringify(customChips));
@@ -4354,6 +4355,10 @@ function renderDetail(s, preserveTab = false) {
                 style="width:100%;padding:8px 10px;border:1.5px solid #e0ddd8;border-radius:8px;font-family:'Special Elite',cursive;font-size:0.88rem;background:var(--paper);color:var(--ink);box-sizing:border-box"
                 onkeydown="if(event.key==='Enter')addAbsence('${s.id}')">
             </div>
+            <div>
+              <label style="font-size:0.68rem;font-weight:700;color:var(--muted);display:block;margin-bottom:4px">Kind of absence</label>
+              <div style="display:flex;gap:6px;flex-wrap:wrap">${absenceKindPillsHTML(s)}</div>
+            </div>
             <button onclick="addAbsence('${s.id}')"
               style="background:var(--viola);color:#fff;border:none;border-radius:8px;padding:8px 24px;font-family:'Special Elite',cursive;font-size:0.85rem;font-weight:600;cursor:pointer;display:block;margin:0 auto;min-width:160px">+ Add absence</button>
           </div>
@@ -4735,7 +4740,8 @@ function renderDetail(s, preserveTab = false) {
 
 // ── REQUESTED ABSENCES ────────────────────────────────────────────────────
 function absencesHTML(s) {
-  // Keep each absence's place in s.absences, so ✏️ and × change the right one after sorting
+  // Keep each absence's place in s.absences, so the buttons act on the right one
+  // even when absences were added out of date order
   const absences = (s.absences || []).map(function(ab, i){ return { ab: ab, i: i }; })
     .sort(function(a,b){ return a.ab.date.localeCompare(b.ab.date); });
   if (absences.length === 0) {
@@ -4753,14 +4759,19 @@ function absencesHTML(s) {
     var soonTag = isSoon ? '<span style="font-size:0.65rem;font-weight:700;background:#e67e22;color:#fff;padding:1px 6px;border-radius:999px;margin-left:6px">' + dayLabel + '</span>' : '';
     var dayName = d.toLocaleDateString('en-GB', {weekday:'long'});
     var noteSpan = ab.note ? '<span style="color:var(--muted);font-size:0.82rem"> - ' + esc(ab.note) + '</span>' : '';
-    // Last-minute or cancelled-by-me absences (chosen in the 📅 calendar) say so
-    if (ab.type && ABSENCE_TYPES[ab.type] && ab.type !== 'absent-notice') noteSpan = '<span style="font-size:0.72rem;color:var(--muted)"> · ' + ABSENCE_TYPES[ab.type].icon + ' ' + ABSENCE_TYPES[ab.type].short + '</span>' + noteSpan;
+    // The kind of absence, as a pill: tap it to change to the next kind
+    var kType = (ab.type && ABSENCE_TYPES[ab.type]) ? ab.type : 'absent-notice';
+    var kCol = kType === 'absent-late' ? '#c0392b' : kType === 'cancelled' ? 'var(--violin)' : 'var(--muted)';
+    var kindPill = '<button onclick="cycleAbsenceType(\'' + s.id + '\',' + i + ')" title="Tap to change the kind of absence" '
+      + 'style="background:#fff;border:1.5px solid ' + kCol + ';color:' + kCol + ';border-radius:999px;padding:1px 8px;margin-left:6px;font-family:\'Special Elite\',cursive;font-size:0.68rem;cursor:pointer;vertical-align:middle;white-space:nowrap">'
+      + ABSENCE_TYPES[kType].icon + ' ' + ABSENCE_TYPES[kType].short + '</button>';
+    noteSpan = kindPill + noteSpan;
     var fillBtn = '';
     if (!isPast) {
       fillBtn = '<button onclick="openFillSlotModal(\'' + s.id + '\',' + i + ',\'' + ab.date + '\',\'' + (s.lessonTime||'') + '\',\'' + dayName + '\')" '
         + 'style="background:var(--string);color:var(--ink);border:none;border-radius:6px;padding:4px 9px;font-family:\'Special Elite\',cursive;font-size:0.72rem;font-weight:700;cursor:pointer;flex-shrink:0;white-space:nowrap">Fill slot</button>';
     }
-    var editBtn = '<button onclick="editAbsenceNote(\'' + s.id + '\',' + i + ')" title="Edit note" '
+    var editBtn = '<button onclick="editAbsenceNote(\'' + s.id + '\',' + i + ')" title="Edit the note" '
       + 'style="background:none;border:none;cursor:pointer;font-size:0.95rem;padding:2px 4px;line-height:1;flex-shrink:0">✏️</button>';
     var removeBtn = '<button onclick="removeAbsence(\'' + s.id + '\',' + i + ')" '
       + 'style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:1rem;padding:2px 4px;line-height:1;flex-shrink:0">\u00d7</button>';
@@ -4871,7 +4882,7 @@ function requestedMovesHTML(s) {
       if (mv.toTime) toLabel += ' \u00b7 ' + mv.toTime;
     }
     var noteSpan = mv.note ? '<span style="color:var(--muted);font-size:0.82rem"> - ' + esc(mv.note) + '</span>' : '';
-    var editBtn = '<button onclick="editMoveNote(\'' + s.id + '\',' + origIdx + ')" title="Edit note" '
+    var editBtn = '<button onclick="editMoveNote(\'' + s.id + '\',' + origIdx + ')" title="Edit the note" '
       + 'style="background:none;border:none;cursor:pointer;font-size:0.95rem;padding:2px 4px;line-height:1;flex-shrink:0">✏️</button>';
     var removeBtn = '<button onclick="removeRequestedMove(\'' + s.id + '\',' + origIdx + ')" '
       + 'style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:1rem;padding:2px 4px;line-height:1;flex-shrink:0">\u00d7</button>';
@@ -4886,23 +4897,32 @@ function requestedMovesHTML(s) {
       + '</div>';
   }).join('');
 }
-
-// ✏️ Change the note on an absence or a lesson move (fix a typo, add detail)
+// ✏️ Change the note on an absence or a lesson move. Cancel changes nothing.
 function editAbsenceNote(id, idx) {
   const s = getStudent(id); if (!s || !s.absences || !s.absences[idx]) return;
-  const ab = s.absences[idx];
-  const v = prompt('Note for this absence:', ab.note || '');
+  const v = prompt('Note for this absence:', s.absences[idx].note || '');
   if (v === null) return;
-  ab.note = v.trim();
+  s.absences[idx].note = v.trim();
   save(); renderDetail(s);
 }
 function editMoveNote(id, idx) {
   const s = getStudent(id); if (!s || !s.requestedMoves || !s.requestedMoves[idx]) return;
-  const mv = s.requestedMoves[idx];
-  const v = prompt('Note for this lesson move:', mv.note || '');
+  const v = prompt('Note for this lesson move:', s.requestedMoves[idx].note || '');
   if (v === null) return;
-  mv.note = v.trim();
+  s.requestedMoves[idx].note = v.trim();
   save(); renderDetail(s);
+}
+// Tap the kind pill on an absence: good notice → last minute → cancelled by me → good notice
+function cycleAbsenceType(id, idx) {
+  const s = getStudent(id); if (!s || !s.absences || !s.absences[idx]) return;
+  const ab = s.absences[idx], keys = Object.keys(ABSENCE_TYPES);
+  const oldType = (ab.type && ABSENCE_TYPES[ab.type]) ? ab.type : 'absent-notice';
+  const nextType = keys[(keys.indexOf(oldType) + 1) % keys.length];
+  scalClearAwayMark(s, ab.date, oldType);
+  s.absences.splice(idx, 1);
+  addAbsenceFor(s, ab.date, ab.note, nextType, true);
+  save(); renderDetail(s);
+  try { renderToday(); renderWeek(); } catch (e) {}
 }
 
 function addRequestedMove(id) {
@@ -4970,12 +4990,32 @@ function removeRequestedMove(id, idx) {
 
 }
 
+// The kind of absence chosen in a pupil's Absences tile (good notice to start)
+var pupilAwayType = {};
+function absenceKindPillsHTML(s) {
+  const cur = pupilAwayType[s.id] || 'absent-notice';
+  return Object.keys(ABSENCE_TYPES).map(function(k) {
+    const on = k === cur;
+    return '<button type="button" data-awaykind="' + s.id + '" onclick="pickPupilAwayType(\'' + s.id + '\',\'' + k + '\',this)" '
+      + 'style="min-height:40px;padding:6px 12px;border-radius:999px;border:1.5px solid var(--viola);font-family:\'Special Elite\',cursive;font-size:0.8rem;cursor:pointer;'
+      + 'background:' + (on ? 'var(--viola)' : '#fff') + ';color:' + (on ? '#fff' : 'var(--ink)') + '">' + ABSENCE_TYPES[k].icon + ' ' + ABSENCE_TYPES[k].short + '</button>';
+  }).join('');
+}
+// Light up the chosen pill in place, so the date and note you've typed stay put
+function pickPupilAwayType(id, k, btn) {
+  pupilAwayType[id] = k;
+  document.querySelectorAll('button[data-awaykind="' + id + '"]').forEach(function(b) {
+    const on = b === btn; b.style.background = on ? 'var(--viola)' : '#fff'; b.style.color = on ? '#fff' : 'var(--ink)';
+  });
+}
 function addAbsence(id) {
   const s = getStudent(id); if (!s) return;
   const dateEl = document.getElementById('absence-date-' + id);
   const noteEl = document.getElementById('absence-note-' + id);
   const date = dateEl.value; if (!date) { dateEl.focus(); return; }
-  addAbsenceFor(s, date, noteEl.value.trim());
+  const type = pupilAwayType[id] || 'absent-notice';
+  if (!addAbsenceFor(s, date, noteEl.value.trim(), type, type !== 'absent-notice')) { alert(s.name + ' is already marked away that day.'); return; }
+  pupilAwayType[id] = 'absent-notice';
   dateEl.value = ''; noteEl.value = '';
   save(); renderDetail(s);
 }
@@ -14810,7 +14850,10 @@ function renderBilling() {
     } else paidBtnW = null;
     const noteSpan = function(t, c) { return '<span style="display:block;font-size:0.66rem;font-weight:400;color:' + c + '">' + t + '</span>'; };
     const rentNote = ((s.rental && s.rental.on && s.rental.fee) ? noteSpan('incl. £' + s.rental.fee + ' rental', 'var(--deep)') : '')
-      + invManual(s, block).filter(function(l){ return l.amt; }).map(function(l){ return noteSpan((l.amt < 0 ? '− ' : '+ ') + money(Math.abs(l.amt)) + ' ' + esc(l.text), 'var(--deep)'); }).join('')
+      // One line for each saved extra, e.g. "+ £10.00 Dominant D String"
+      + invManual(s, block).filter(function(l){ return l.amt || l.text; }).map(function(l) {
+          return noteSpan((l.amt < 0 ? '\u2212 ' : '+ ') + money(Math.abs(l.amt || 0)) + ' ' + esc(l.text || 'Extra'), 'var(--deep)');
+        }).join('')
       + arrLines.map(function(l){ return noteSpan('+ ' + money(l.amt) + ' ' + esc(l.text), '#b7791f'); }).join('');
     const famList = invFamily(s);
     const famNote = famList.length > 1
@@ -14856,7 +14899,7 @@ function renderBilling() {
       '<span style="flex:0 0 auto;width:2em;height:2em;display:flex;align-items:center;justify-content:center;background:var(--tech-bg);border:1.5px solid var(--tech-bd);border-radius:10px;font-size:1rem;font-weight:800;color:var(--deep)">' + n + '</span>' +
       '<span onclick="showBillingDates(\'' + s.id + '\',' + chosen + ')" title="Tap to see their lesson dates" style="font-size:0.92rem;color:var(--ink);line-height:1.2;min-width:0;cursor:pointer;text-decoration:underline;text-decoration-color:var(--warm);text-underline-offset:3px">' + instrDot(s.instrument) + esc(s.name) + (s.scheme === 'latestarter' ? ' <span style="font-size:0.65rem;background:#fff3e0;color:#b7791f;border-radius:999px;padding:1px 6px;white-space:nowrap">Late Starter</span>' : '') + famNote + sentNote + paidLine + flag + '</span>' +
       owed +
-      ((famBill || (rate && !s.paysWeekly)) ? '<button onclick="openInvoiceModal(\'' + s.id + '\')" title="Add extras or make invoice" style="flex:0 0 auto;padding:4px 7px;border-radius:999px;cursor:pointer;border:1.5px solid var(--tech-bd);background:var(--tech-bg);font-size:0.95rem;line-height:1">🧾</button>' : '') +
+      ((famBill > 0 || (pupilRate(s) && !s.paysWeekly)) ? '<button onclick="openInvoiceModal(\'' + s.id + '\')" title="Add extras or make invoice" style="flex:0 0 auto;padding:4px 7px;border-radius:999px;cursor:pointer;border:1.5px solid var(--tech-bd);background:var(--tech-bg);font-size:0.95rem;line-height:1">🧾</button>' : '') +
       thanksPill + (paidBtnW || paidBtn) +
     '</div>';
   }).join('');
@@ -15990,13 +16033,10 @@ function invUpdateTotal() {
   const base = invFamily(s).reduce(function(a, m){ return a + invSum(invBaseLines(m, block)); }, 0);
   document.getElementById('inv-total').textContent = invPounds(base + invSum(invExtraLines()) + arr);
 }
-// 💾 Keep the extra lines (e.g. a string sold mid-term) without making the invoice.
-// They stay on this pupil's bill and go on the invoice at the end of the half-term,
-// including when you use All invoices.
+// Keep the extra lines (and arrears ticks) without making the invoice yet
 function saveInvoiceExtras() {
   if (!invoiceDraft) return;
   const s = getStudent(invoiceDraft.pupilId); const block = termBlocks()[invoiceDraft.blockIdx];
-  if (!s || !block) return;
   const k = billingKey(block);
   (invoiceExtras[k] = invoiceExtras[k] || {})[s.id] = { manual: invExtraLines(), arrears: invCheckedArrears() };
   save();
@@ -18172,6 +18212,21 @@ function cleanDuplicatedPlanHeaders() {
 // One-time catch-up: sync any already-saved future-dated "Requested absences"
 // that predate this feature, so they show correctly on the Week view without
 // the person having to re-enter them.
+// If a lesson's attendance was changed on the pupil page (e.g. to "Absent, last
+// minute"), the noted absence for that date takes the same kind, so the 📅 diary
+// says what billing counts.
+function absenceTypesFollowLog() {
+  students.forEach(function(s) {
+    (s.absences || []).forEach(function(ab) {
+      const m = String(ab.date || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); if (!m) return;
+      const ds = new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+      const e = (s.log || []).find(function(x){ return x.date === ds; });
+      if (!e || !ABSENCE_TYPES[e.attendance]) return;
+      if (e.attendance === (ab.type || 'absent-notice')) return;
+      if (e.attendance === 'absent-notice') delete ab.type; else ab.type = e.attendance;
+    });
+  });
+}
 function syncRequestedAbsencesToLog() {
   const today = new Date(); today.setHours(0,0,0,0);
   let changed = false;
@@ -18184,11 +18239,12 @@ function syncRequestedAbsencesToLog() {
       const logDateStr = absDate.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
       if (!s.log) s.log = [];
       let entry = s.log.find(e => e.date === logDateStr);
+      const kind = (ab.type && ABSENCE_TYPES[ab.type]) ? ab.type : 'absent-notice';
       if (!entry) {
-        s.log.push({ date: logDateStr, text: '', attendance: 'absent-notice' });
+        s.log.push({ date: logDateStr, text: '', attendance: kind });
         changed = true;
       } else if (!entry.attendance) {
-        entry.attendance = 'absent-notice';
+        entry.attendance = kind;
         changed = true;
       }
     });
@@ -18275,6 +18331,8 @@ cleanDuplicatedPlanHeaders();
 migrateGiftsToList();
 autoAdvanceSchoolYears();
 syncRequestedAbsencesToLog();
+try { absenceTypesFollowLog(); } catch (e) {}
+save();
 syncRequestedMovesToWeek();
 renderToday();
 renderRoster();
