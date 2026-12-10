@@ -1403,7 +1403,7 @@ snApplyTheme();
   <!-- BILLING SHEET -->
   <section class="admin-panel" id="panel-billing" style="display:none">
     <div class="admin-panel-head"><span>💷 Billing sheet</span><button class="admin-panel-close" onclick="closeAdminSections()">✕ Close</button></div>
-    <div style="font-size:0.75rem;color:var(--muted);margin:4px 0 12px">Chargeable lessons per pupil for the chosen half-term (Present + last-minute absences). Pick the half-term, then read the totals down the right.</div>
+    <div style="font-size:0.75rem;color:var(--muted);margin:4px 0 12px">Chargeable lessons per pupil for the chosen half-term (Present + late-notice absences). Pick the half-term, then read the totals down the right.</div>
     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px">
       <label style="font-size:0.75rem;color:var(--muted)">Half-term:</label>
       <select id="billing-term-select" onchange="renderBilling()"
@@ -4912,7 +4912,7 @@ function editMoveNote(id, idx) {
   s.requestedMoves[idx].note = v.trim();
   save(); renderDetail(s);
 }
-// Tap the kind pill on an absence: good notice → last minute → cancelled by me → good notice
+// Tap the kind pill on an absence: good notice → late notice → cancelled by me → good notice
 function cycleAbsenceType(id, idx) {
   const s = getStudent(id); if (!s || !s.absences || !s.absences[idx]) return;
   const ab = s.absences[idx], keys = Object.keys(ABSENCE_TYPES);
@@ -5021,7 +5021,7 @@ function addAbsence(id) {
 }
 // The work of noting an absence, shared by the pupil page and the 📅 calendar
 // type: 'absent-notice' (good notice, no charge, the default), 'absent-late'
-// (last minute, charges apply) or 'cancelled' (cancelled by me). force: also set
+// (late notice, charges apply) or 'cancelled' (cancelled by me). force: also set
 // the mark on a past lesson (used when you choose the type in the 📅 calendar).
 function addAbsenceFor(s, date, note, type, force) {
   if (!s.absences) s.absences = [];
@@ -5048,7 +5048,7 @@ function addAbsenceFor(s, date, note, type, force) {
 
 const ABSENCE_TYPES = {
   'absent-notice': { icon: '–', short: 'good notice', label: 'Absent - good notice (no charge)' },
-  'absent-late':   { icon: '✕', short: 'last minute', label: 'Absent - last minute (charges apply)' },
+  'absent-late':   { icon: '✕', short: 'late notice', label: 'Absent - late notice (charges apply)' },
   'cancelled':     { icon: '🚫', short: 'cancelled by me', label: 'Cancelled by me' }
 };
 function removeAbsence(id, idx) {
@@ -5630,7 +5630,7 @@ function saveAfterDraft(id, value) {
 // ── ONE LESSON A WEEK CHECK ─────────────────────────────────────────────
 // Most weeks a pupil has one lesson, so a second log in the same teaching week
 // is usually a slip that would throw the billing out. These helpers spot it.
-const ATT_SHORT = { present: 'Present', 'absent-late': 'Absent - last minute', 'absent-notice': 'Absent - good notice', cancelled: 'Cancelled by me' };
+const ATT_SHORT = { present: 'Present', 'absent-late': 'Absent - late notice', 'absent-notice': 'Absent - good notice', cancelled: 'Cancelled by me' };
 
 // Other logged lessons (with attendance) in the same teaching week as dateStr,
 // leaving out the given entry and any entry on that same date (those merge).
@@ -6854,7 +6854,7 @@ function pupilMetaHTML(s) {
 function attendanceButtonsHTML(s) {
   var labels = {
     'present':        '✓ Present',
-    'absent-late':    '✕ Absent - last minute (charges apply)',
+    'absent-late':    '✕ Absent - late notice (charges apply)',
     'absent-notice':  '– Absent - good notice (no charge)',
     'cancelled':      '– Cancelled by me'
   };
@@ -9956,9 +9956,9 @@ function exportAttendanceSpreadsheet() {
   const last = first + pupils.length - 1;
   const summary = [
     [{ v: 'Lessons and income - ' + rangeLabel, s: 'title' }],
-    [{ v: 'Chargeable = Present + Absent last minute. Rates come from each pupil (Edit). Change a rate here and the £ updates.', s: 'muted' }],
+    [{ v: 'Chargeable = Present + Absent late notice. Rates come from each pupil (Edit). Change a rate here and the £ updates.', s: 'muted' }],
     [],
-    ['Pupil', 'Instrument', 'Present', 'Absent - last minute (charged)', 'Absent - good notice', 'Cancelled by me', 'Chargeable lessons', 'Rate per lesson', 'Amount', 'Billing'].map(function(h){ return { v: h, s: 'head' }; })
+    ['Pupil', 'Instrument', 'Present', 'Absent - late notice (charged)', 'Absent - good notice', 'Cancelled by me', 'Chargeable lessons', 'Rate per lesson', 'Amount', 'Billing'].map(function(h){ return { v: h, s: 'head' }; })
   ].concat(sumRows, [[
     { v: 'TOTAL', s: 'bold' }, '',
     { f: 'SUM(C' + first + ':C' + last + ')', s: 'bold' }, { f: 'SUM(D' + first + ':D' + last + ')', s: 'bold' },
@@ -9976,7 +9976,7 @@ function exportAttendanceSpreadsheet() {
   const key = [
     [{ v: 'Key', s: 'title' }], [],
     [{ v: 'P', s: 'P' }, 'Present (charged)'],
-    [{ v: 'AL', s: 'AL' }, 'Absent - last minute (charged)'],
+    [{ v: 'AL', s: 'AL' }, 'Absent - late notice (charged)'],
     [{ v: 'AN', s: 'AN' }, 'Absent - good notice (not charged)'],
     [{ v: 'C', s: 'C' }, 'Cancelled by me (not charged)'],
     [{ v: '+1', s: 'extra' }, 'Extra lesson(s) that week'],
@@ -10115,7 +10115,7 @@ function attRangeCustom() {
   renderStudioAttendance();
 }
 
-// Chargeable lessons (Present + Absent last minute) for a pupil between two
+// Chargeable lessons (Present + Absent late notice) for a pupil between two
 // dates, and what that comes to at their rate. Used by the attendance table.
 // The rate a pupil pays per lesson: their own rate if set, otherwise the
 // studio standard rate for their lesson length (30/45/60/90 min).
@@ -11228,8 +11228,10 @@ function scalItems(from, to) {
     (s.log || []).forEach(function(l) {
       if (!l.attendance || l.attendance === 'present') return;
       const d = scalLogYmd(l.date); if (!d || seen[d]) return;
-      const why = l.attendance === 'cancelled' ? 'cancelled' : l.attendance === 'absent-late' ? 'missed, late notice' : 'away';
-      add(d, { cls: 'abs', icon: l.attendance === 'cancelled' ? '🚫' : '❌', text: s.name + ' ' + why, sid: s.id });
+      // Same wording as noted absences, so the diary always says it one way
+      const ty = ABSENCE_TYPES[l.attendance];
+      const txt = l.attendance === 'cancelled' ? s.name + ': cancelled by me' : s.name + ' away' + (ty ? ', ' + ty.short : '');
+      add(d, { cls: 'abs', icon: l.attendance === 'cancelled' ? '🚫' : '❌', text: txt, sid: s.id });
     });
     (s.requestedMoves || []).forEach(function(m) {
       const to = scalFromYmd(m.toDate), toLbl = to ? to.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) : '';
@@ -11275,6 +11277,9 @@ function scalLessonsOn(d) {
   return students.filter(function(s) {
     if (s.retired || s.lessonDay !== dn) return false;
     if (scalFortnightOff(s, d)) return false;
+    // Marked away or cancelled for that day in their lesson log
+    const ld = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+    if ((s.log || []).some(function(e){ return e.date === ld && ABSENCE_TYPES[e.attendance]; })) return false;
     if ((s.absences || []).some(function(a){ return a.date === ymd; })) return false;
     if ((s.requestedMoves || []).some(function(m){ return m.fromDate === ymd; })) return false;
     return true;
@@ -14203,7 +14208,7 @@ function currentTermIdx() {
 // a number locks it to that block (so you can bill last half-term late).
 let billingTermIdx = null;
 
-// Count CHARGEABLE lessons (Present + "Absent - last minute") for one pupil
+// Count CHARGEABLE lessons (Present + "Absent - late notice") for one pupil
 // within a given term block.
 function countChargeable(s, block) {
   const log = s.log || [];
