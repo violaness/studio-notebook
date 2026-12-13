@@ -594,6 +594,12 @@
   .scal-notes { width: 100%; box-sizing: border-box; min-height: 260px; border: none; background: transparent; resize: vertical; font-family: 'Special Elite', cursive; font-size: 0.9rem; line-height: 28px; padding: 3px 2px 0; color: var(--ink);
     background-image: repeating-linear-gradient(180deg, transparent 0 27px, #cfcabd 27px 28px); background-attachment: local; outline: none; }
   @media (max-width: 640px) { .scal-book { grid-template-columns: 1fr; } .scal-book::before, .scal-ribbon { display: none; } .scal-notes { min-height: 240px; } }
+  .live-player { background: #fff; border: 1.5px solid var(--warm); border-radius: 14px; padding: 12px 14px; margin-top: 12px; }
+  .live-player.done { border-color: var(--string); background: var(--soft-green2); }
+  .live-piece { display: flex; align-items: center; gap: 10px; padding: 6px 0; font-size: 0.95rem; cursor: pointer; }
+  .live-piece input { width: 28px; height: 28px; flex: 0 0 auto; accent-color: var(--viola); }
+  .live-piece.played span { text-decoration: line-through; color: var(--muted); }
+  .live-note { width: 100%; box-sizing: border-box; min-height: 84px; margin-top: 6px; font-family: 'Special Elite', cursive; font-size: 0.92rem; line-height: 1.5; }
   .sess-part { border: 1.5px solid var(--warm); border-radius: 12px; padding: 10px 12px 12px; background: #fbfaf6; }
   .sess-part-head { font-size: 0.95rem; font-weight: 700; color: var(--deep); margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1.5px dashed var(--warm); }
   .sess-lab { display: block; font-size: 0.72rem; font-weight: 700; color: var(--deep); margin: 10px 0 3px; }
@@ -1052,6 +1058,7 @@ snApplyTheme();
       <button id="expand-all-btn" onclick="toggleAllCards()" style="background:none;border:1.5px solid #e0ddd8;border-radius:999px;padding:4px 14px;font-family:'Special Elite',cursive;font-size:0.78rem;color:var(--muted);cursor:pointer">Expand all</button>
     </div>
   </div>
+  <div id="today-sessions"></div>
   <div id="storage-warning" style="display:none;align-items:center;gap:10px;background:#fdecea;border:1.5px solid #e6a59c;color:#7a1f12;border-radius:12px;padding:10px 14px;margin:0 0 10px;font-size:0.85rem"></div>
     <div id="wednesday-reminder" style="display:none;background:#fffbe6;border:1.5px solid #c9a84c;border-radius:12px;padding:12px 16px;margin-bottom:14px;align-items:center;gap:12px;flex-wrap:wrap">
     <span style="font-size:1.1rem">💾</span>
@@ -2391,6 +2398,18 @@ snApplyTheme();
 </div>
 
 <!-- VIDEO FOR A WORKING ON LINE -->
+<!-- ▶ Session page: open during the session, tick pieces and jot notes as you go -->
+<div id="session-live" style="display:none;position:fixed;inset:0;z-index:270;background:var(--paper, #f7f4ec);overflow-y:auto;-webkit-overflow-scrolling:touch">
+  <div style="max-width:900px;margin:0 auto;padding:18px 16px 60px">
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;position:sticky;top:0;background:var(--paper, #f7f4ec);padding:8px 0 10px;z-index:2;border-bottom:1.5px solid var(--warm)">
+      <div style="flex:1;min-width:0"><div id="live-title" style="font-family:'DM Serif Display',serif;font-size:1.4rem;color:var(--deep)"></div><div id="live-sub" style="font-size:0.8rem;color:var(--muted)"></div></div>
+      <span id="live-saved" style="font-size:0.72rem;color:var(--viola)"></span>
+      <button onclick="closeSessionLive()" style="background:var(--viola);color:#fff;border:none;border-radius:10px;padding:10px 18px;font-family:'Special Elite',cursive;font-size:0.95rem;cursor:pointer">✓ Done</button>
+    </div>
+    <div id="live-body"></div>
+  </div>
+</div>
+
 <!-- 🎤 Write up a session -->
 <div class="modal-overlay" id="session-modal" style="z-index:260" onclick="if(event.target===this)closeSessionEditor()">
   <div class="modal" style="max-width:640px">
@@ -2412,9 +2431,11 @@ snApplyTheme();
       <div id="sess-prep"></div>
       <button onclick="sessAddPrep()" style="background:#fff;border:1.5px dashed var(--viola);color:var(--viola);border-radius:999px;padding:6px 14px;font-family:'Special Elite',cursive;font-size:0.82rem;cursor:pointer;margin-top:4px">＋ Add something to get ready</button>
     </div>
+    <button onclick="sessOpenLiveFromEditor()" style="width:100%;margin-top:12px;background:var(--viola);color:#fff;border:none;border-radius:12px;padding:12px;font-family:'Special Elite',cursive;font-size:0.95rem;cursor:pointer">▶ Open session page (for during the session)</button>
     <!-- AFTER: the write-up -->
     <div class="sess-part" style="margin-top:12px">
       <div class="sess-part-head">📝 After the session</div>
+      <div id="sess-live-summary"></div>
       <label class="sess-lab">✅ What worked well</label>
       <textarea id="sess-good" rows="3" oninput="autoGrow(this)" style="width:100%;box-sizing:border-box"></textarea>
       <label class="sess-lab">🔄 What I'd do differently next time</label>
@@ -3334,6 +3355,7 @@ function logPastAttendance(id, dateStr, status) {
 function renderToday() {
   syncRequestedMovesToWeek();
   try { refreshStorageGauge(); } catch (e) {}
+  try { renderTodaySessions(); } catch (e) {}
   const now = effectiveNow();
   const dayName = todayDayName();
   document.getElementById('today-heading').textContent =
@@ -11171,11 +11193,116 @@ function closeAdminSections() {
 }
 
 // Open one Library section panel, hide the rest, highlight its tile, scroll to it
+// ── ▶ SESSION PAGE: a full page to keep open during the session ──
+// Each player's pieces with a tick for "played", and a notes box for each
+// player plus one for the session. Everything saves as you type, into the
+// session itself (pl.played, pl.liveNote, x.liveNotes).
+let liveSessId = null, liveWake = null, liveSaveTimer = null;
+function openSessionLive(id) {
+  const x = studioSessions.find(function(s){ return s.id === id; }); if (!x) return;
+  liveSessId = id;
+  try { if (document.getElementById('session-modal').classList.contains('open')) { saveSession(); } } catch (e) {}
+  renderSessionLive();
+  document.getElementById('session-live').style.display = 'block';
+  document.body.style.overflow = 'hidden';
+  // Keep the screen awake while it's open, if the iPad allows it
+  try { if ('wakeLock' in navigator && !wakeLockSentinel) navigator.wakeLock.request('screen').then(function(l){ liveWake = l; }).catch(function(){}); } catch (e) {}
+}
+function closeSessionLive() {
+  liveSaveNow();
+  document.getElementById('session-live').style.display = 'none';
+  document.body.style.overflow = '';
+  if (liveWake) { try { liveWake.release(); } catch (e) {} liveWake = null; }
+  liveSessId = null;
+  renderSessionsList();
+  try { renderTodaySessions(); } catch (e) {}
+}
+function renderSessionLive() {
+  const x = studioSessions.find(function(s){ return s.id === liveSessId; }); if (!x) return;
+  const k = sessKindOf(x.kind);
+  document.getElementById('live-title').textContent = k.icon + ' ' + (x.title || k.label);
+  document.getElementById('live-sub').textContent = [sessDateLabel(x.date), x.guest ? 'with ' + x.guest : ''].filter(Boolean).join(' · ');
+  document.getElementById('live-saved').textContent = '';
+  const players = x.players || [];
+  document.getElementById('live-body').innerHTML = (players.length ? players.map(function(pl, i) {
+      const s = getStudent(pl.sid); if (!s) return '';
+      const pieces = sessPiecesOf(pl), played = pl.played || [];
+      const allDone = pieces.length && pieces.every(function(pc){ return played.indexOf(pc) >= 0; });
+      return '<div class="live-player' + (allDone ? ' done' : '') + '" id="live-p-' + i + '">'
+        + '<div style="display:flex;align-items:baseline;gap:8px"><span style="font-size:0.8rem;color:var(--muted)">' + (i + 1) + '.</span>'
+        + '<strong style="font-size:1.15rem">' + esc(s.name) + '</strong>'
+        + (s.instrument ? '<span style="font-size:0.75rem;color:var(--muted)">' + esc(s.instrument) + '</span>' : '') + '</div>'
+        + (pieces.length ? pieces.map(function(pc, k) {
+            const on = played.indexOf(pc) >= 0;
+            return '<label class="live-piece' + (on ? ' played' : '') + '"><input type="checkbox"' + (on ? ' checked' : '') + ' onchange="liveTickPiece(' + i + ',' + k + ',this.checked)"><span>🎵 ' + esc(pc) + '</span></label>';
+          }).join('') : '<div style="font-size:0.82rem;color:var(--muted);font-style:italic;margin:4px 0">No pieces chosen</div>')
+        + '<textarea class="live-note" placeholder="Notes for ' + esc(s.name) + '…" oninput="liveNoteInput(' + i + ',this)">' + esc(pl.liveNote || '') + '</textarea></div>';
+    }).join('') : '<p style="color:var(--muted);font-style:italic;margin-top:16px">No players added yet. Add them in the write-up, under Before the session.</p>')
+    + '<div class="live-player" style="margin-top:18px"><strong>📝 Notes about the session</strong>'
+    + '<textarea class="live-note" style="min-height:120px" placeholder="Anything about the session as a whole…" oninput="liveSessionNotes(this)">' + esc(x.liveNotes || '') + '</textarea></div>';
+  document.querySelectorAll('#live-body textarea').forEach(function(ta){ autoGrow(ta); });
+}
+// 🎤 On Today: sessions today and in the next two days, with a button to open the session page
+function renderTodaySessions() {
+  const box = document.getElementById('today-sessions'); if (!box) return;
+  const base = effectiveNow(); base.setHours(0, 0, 0, 0);
+  const days = [0, 1, 2].map(function(n){ const d = new Date(base); d.setDate(base.getDate() + n); return scalYmd(d); });
+  const list = (studioSessions || []).filter(function(x){ return days.indexOf(x.date) >= 0; })
+    .sort(function(a, b){ return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+  box.innerHTML = list.map(function(x) {
+    const k = sessKindOf(x.kind), n = days.indexOf(x.date);
+    const when = n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : sessDateLabel(x.date).replace(/ \d{4}$/, '');
+    const np = (x.players || []).length;
+    return '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:' + (n === 0 ? 'var(--soft-green2)' : '#fff') + ';border:1.5px solid ' + (n === 0 ? 'var(--string)' : 'var(--warm)') + ';border-radius:12px;padding:10px 14px;margin:0 0 10px">'
+      + '<span style="font-size:1.4rem">' + k.icon + '</span>'
+      + '<div style="flex:1;min-width:140px"><div style="font-size:0.95rem;color:var(--deep)"><b>' + when + ':</b> ' + esc(x.title || k.label) + '</div>'
+      + '<div style="font-size:0.75rem;color:var(--muted)">' + [x.guest ? 'with ' + esc(x.guest) : '', np ? np + ' playing' : 'no players yet'].filter(Boolean).join(' · ') + '</div></div>'
+      + '<button onclick="openSessionLive(\'' + x.id + '\')" style="background:var(--viola);color:#fff;border:none;border-radius:10px;padding:9px 14px;font-family:\'Special Elite\',cursive;font-size:0.9rem;cursor:pointer">▶ Session page</button>'
+      + '<button onclick="openSessionEditor(\'' + x.id + '\')" style="background:none;border:1.5px solid var(--warm);border-radius:10px;padding:8px 12px;font-family:\'Special Elite\',cursive;font-size:0.85rem;cursor:pointer">✏️</button>'
+      + '</div>';
+  }).join('');
+}
+function liveSess() { return studioSessions.find(function(s){ return s.id === liveSessId; }); }
+function liveSaveSoon() {
+  clearTimeout(liveSaveTimer);
+  liveSaveTimer = setTimeout(liveSaveNow, 600);
+}
+function liveSaveNow() {
+  clearTimeout(liveSaveTimer);
+  saveStudioSessions();
+  const el = document.getElementById('live-saved'); if (el) el.textContent = '✓ saved';
+}
+function liveTickPiece(i, k, on) {
+  const x = liveSess(); if (!x || !x.players[i]) return;
+  const pl = x.players[i], pc = sessPiecesOf(pl)[k]; if (!pc) return;
+  pl.played = (pl.played || []).filter(function(p){ return p !== pc; });
+  if (on) pl.played.push(pc);
+  liveSaveNow();
+  const box = document.getElementById('live-p-' + i);
+  if (box) {
+    box.querySelectorAll('.live-piece')[k].classList.toggle('played', on);
+    const pieces = sessPiecesOf(pl);
+    box.classList.toggle('done', pieces.length && pieces.every(function(p){ return pl.played.indexOf(p) >= 0; }));
+  }
+}
+function liveNoteInput(i, ta) {
+  const x = liveSess(); if (!x || !x.players[i]) return;
+  x.players[i].liveNote = ta.value; autoGrow(ta);
+  const el = document.getElementById('live-saved'); if (el) el.textContent = '…';
+  liveSaveSoon();
+}
+function liveSessionNotes(ta) {
+  const x = liveSess(); if (!x) return;
+  x.liveNotes = ta.value; autoGrow(ta);
+  const el = document.getElementById('live-saved'); if (el) el.textContent = '…';
+  liveSaveSoon();
+}
+
 // ── 🎤 SESSIONS: play-throughs with an accompanist, masterclasses, group sessions ──
 // Kept on this device in 'studio_sessions' (and in backups):
 // [{ id, kind, title, date, guest, players: [{ sid, piece, note }], good, next, notes }]
 let studioSessions = (function(){ try { return JSON.parse(localStorage.getItem('studio_sessions') || '[]') || []; } catch (e) { return []; } })();
-function saveStudioSessions() { localStorage.setItem('studio_sessions', JSON.stringify(studioSessions)); }
+function saveStudioSessions() { localStorage.setItem('studio_sessions', JSON.stringify(studioSessions)); try { if (!liveSessId) renderTodaySessions(); } catch (e) {} }
 const SESSION_KINDS = [
   { id: 'accomp', icon: '🎹', label: 'Play-through with piano' },
   { id: 'master', icon: '🎓', label: 'Masterclass' },
@@ -11206,7 +11333,12 @@ function renderSessionsList() {
       + (x.good ? '<div style="font-size:0.78rem;margin-top:5px;white-space:pre-line"><b style="color:var(--viola)">✅ Worked well:</b> ' + esc(x.good) + '</div>' : '')
       + (x.next ? '<div style="font-size:0.78rem;margin-top:3px;white-space:pre-line"><b style="color:var(--violin)">🔄 Next time:</b> ' + esc(x.next) + '</div>' : '')
       + (x.notes ? '<div style="font-size:0.78rem;margin-top:3px;white-space:pre-line;color:var(--muted)">📝 ' + esc(x.notes) + '</div>' : '')
-      + '<div style="text-align:right;font-size:0.7rem;color:var(--muted);margin-top:4px">✏️ tap to edit</div></div>';
+      + ((x.players || []).some(function(pl){ return pl.liveNote; }) || x.liveNotes ? '<div style="font-size:0.78rem;margin-top:5px;white-space:pre-line"><b>📝 During the session:</b>'
+          + (x.players || []).filter(function(pl){ return pl.liveNote; }).map(function(pl){ const s = getStudent(pl.sid); return '\n' + (s ? esc(s.name) + ': ' : '') + esc(pl.liveNote); }).join('')
+          + (x.liveNotes ? '\n' + esc(x.liveNotes) : '') + '</div>' : '')
+      + '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px">'
+      + '<button onclick="event.stopPropagation();openSessionLive(\'' + x.id + '\')" style="background:var(--viola);color:#fff;border:none;border-radius:10px;padding:8px 14px;font-family:\'Special Elite\',cursive;font-size:0.85rem;cursor:pointer">▶ Open session page</button>'
+      + '<span style="font-size:0.7rem;color:var(--muted)">✏️ tap to edit</span></div></div>';
   }).join('');
 }
 function renderSessKinds() {
@@ -11316,8 +11448,21 @@ function openSessionEditor(id, presetDate) {
   document.getElementById('sess-next').value = x ? (x.next || '') : '';
   document.getElementById('sess-notes').value = x ? (x.notes || '') : '';
   renderSessKinds(); renderSessPlayers(); renderSessPrep();
+  const sum = document.getElementById('sess-live-summary');
+  if (sum) {
+    const lines = x ? (x.players || []).filter(function(pl){ return pl.liveNote; }).map(function(pl){ const s = getStudent(pl.sid); return '<div style="margin-top:3px"><b>' + esc(s ? s.name : '') + ':</b> ' + esc(pl.liveNote).replace(/\n/g, '<br>') + '</div>'; }) : [];
+    if (x && x.liveNotes) lines.push('<div style="margin-top:3px"><b>Session:</b> ' + esc(x.liveNotes).replace(/\n/g, '<br>') + '</div>');
+    sum.innerHTML = lines.length ? '<div style="font-size:0.8rem;background:#fff;border:1px dashed var(--warm);border-radius:10px;padding:8px 10px;margin-bottom:6px"><div style="font-size:0.72rem;font-weight:700;color:var(--deep)">📝 Notes you made during the session <span style="font-weight:400;color:var(--muted)">(change them on the session page)</span></div>' + lines.join('') + '</div>' : '';
+  }
   document.getElementById('session-modal').classList.add('open');
   ['sess-good', 'sess-next', 'sess-notes'].forEach(function(k){ autoGrow(document.getElementById(k)); });
+}
+// Save the write-up, then open its session page
+function sessOpenLiveFromEditor() {
+  const before = studioSessions.length, editing = sessEditId;
+  saveSession();
+  const id = editing || (studioSessions.length > before ? studioSessions[studioSessions.length - 1].id : null);
+  if (id) openSessionLive(id);
 }
 function closeSessionEditor() { document.getElementById('session-modal').classList.remove('open'); sessEditId = null; }
 function saveSession() {
@@ -11332,7 +11477,10 @@ function saveSession() {
   x.players = sessPlayers.filter(function(pl){ return pl.sid; }).map(function(pl) {
     const list = sessPiecesOf(pl).slice();
     if (pl.draft && pl.draft.trim() && list.indexOf(pl.draft.trim()) < 0) list.push(pl.draft.trim());   // typed but not added yet
-    return { sid: pl.sid, pieces: list, piece: list.join(', ') };
+    const out = { sid: pl.sid, pieces: list, piece: list.join(', ') };
+    if (pl.liveNote) out.liveNote = pl.liveNote;
+    if (pl.played && pl.played.length) out.played = pl.played.filter(function(p){ return list.indexOf(p) >= 0; });
+    return out;
   });
   x.prep = sessPrep.filter(function(it){ return String(it.text || '').trim(); }).map(function(it){ return { text: String(it.text).trim(), done: !!it.done }; });
   x.good = document.getElementById('sess-good').value.trim();
@@ -11358,7 +11506,8 @@ function pupilSessionsHTML(s) {
         const pl = x.players.find(function(p){ return p.sid === s.id; }) || {};
         return '<div onclick="showView(\'admin\');showAdminSection(\'sessions\');openSessionEditor(\'' + x.id + '\')" style="padding:6px 0;border-bottom:1px solid var(--warm);font-size:0.85rem;cursor:pointer">'
           + sessKindOf(x.kind).icon + ' <b>' + esc(sessDateLabel(x.date)) + '</b> · ' + esc(x.title || sessKindOf(x.kind).label)
-          + (pl.piece ? '<br><span style="color:var(--muted)">played ' + esc(pl.piece) + '</span>' : '') + (x.guest ? ' <span style="color:var(--muted)">· with ' + esc(x.guest) + '</span>' : '') + '</div>';
+          + (pl.piece ? '<br><span style="color:var(--muted)">played ' + esc(pl.piece) + '</span>' : '')
+          + (pl.liveNote ? '<br><span style="white-space:pre-line">📝 ' + esc(pl.liveNote) + '</span>' : '') + (x.guest ? ' <span style="color:var(--muted)">· with ' + esc(x.guest) + '</span>' : '') + '</div>';
       }).join('') + '</div></details>';
 }
 
@@ -11651,7 +11800,7 @@ function renderStudioCalDay(items) {
     if (ref && scalEditRef === ref) return scalEditFormHTML(it, ref);
     return '<div class="scal-row"><span>' + it.icon + '</span><span style="flex:1">' + esc(it.text) + (it.time ? ' · ' + esc(it.time) : '') + '</span>'
       + (ref ? '<button onclick="scalEditRef=\'' + ref + '\';renderStudioCalDay()" title="Edit" class="scal-small" style="font-size:0.72rem">✏️ Edit</button>' : '')
-      + (it.sess ? '<button onclick="openSessionEditor(\'' + it.sess + '\')" class="scal-small" style="font-size:0.72rem">✏️ Write-up</button>' : '')
+      + (it.sess ? '<button onclick="openSessionLive(\'' + it.sess + '\')" class="scal-small" style="font-size:0.72rem">▶ Page</button><button onclick="openSessionEditor(\'' + it.sess + '\')" class="scal-small" style="font-size:0.72rem">✏️ Write-up</button>' : '')
       + (it.mine ? '<button onclick="scalRemove(\'' + it.mine + '\')" title="Remove" style="background:none;border:none;color:#c0392b;font-size:1rem;cursor:pointer">✕</button>'
         : it.sid ? '<button onclick="closeStudioCal();openStudentFrom(\'' + it.sid + '\',\'roster\')" class="scal-small" style="font-size:0.7rem">Open</button>' : '') + '</div>';
   }).join('');
