@@ -594,8 +594,14 @@
   .scal-notes { width: 100%; box-sizing: border-box; min-height: 260px; border: none; background: transparent; resize: vertical; font-family: 'Special Elite', cursive; font-size: 0.9rem; line-height: 28px; padding: 3px 2px 0; color: var(--ink);
     background-image: repeating-linear-gradient(180deg, transparent 0 27px, #cfcabd 27px 28px); background-attachment: local; outline: none; }
   @media (max-width: 640px) { .scal-book { grid-template-columns: 1fr; } .scal-book::before, .scal-ribbon { display: none; } .scal-notes { min-height: 240px; } }
+  .sess-part { border: 1.5px solid var(--warm); border-radius: 12px; padding: 10px 12px 12px; background: #fbfaf6; }
+  .sess-part-head { font-size: 0.95rem; font-weight: 700; color: var(--deep); margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1.5px dashed var(--warm); }
   .sess-lab { display: block; font-size: 0.72rem; font-weight: 700; color: var(--deep); margin: 10px 0 3px; }
   .sess-player { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.4fr) auto; gap: 6px; margin-bottom: 6px; align-items: center; }
+  .sess-prep { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; }
+  .sess-prep input[type=checkbox] { width: 26px; height: 26px; flex: 0 0 auto; accent-color: var(--viola); }
+  .sess-prep input[type=text] { flex: 1; min-width: 0; }
+  .sess-prep.done input[type=text] { text-decoration: line-through; color: var(--muted); }
   .sess-card { background: var(--card-bg); border: 1.5px solid var(--warm); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; cursor: pointer; }
   @media (max-width: 600px) { .sess-player { grid-template-columns: 1fr auto; } .sess-player input { grid-column: 1 / -1; } }
   .scal-sub { font-size: 0.82rem; font-weight: 700; color: var(--deep); margin: 16px 0 6px; }
@@ -1046,7 +1052,8 @@ snApplyTheme();
       <button id="expand-all-btn" onclick="toggleAllCards()" style="background:none;border:1.5px solid #e0ddd8;border-radius:999px;padding:4px 14px;font-family:'Special Elite',cursive;font-size:0.78rem;color:var(--muted);cursor:pointer">Expand all</button>
     </div>
   </div>
-  <div id="wednesday-reminder" style="display:none;background:#fffbe6;border:1.5px solid #c9a84c;border-radius:12px;padding:12px 16px;margin-bottom:14px;align-items:center;gap:12px;flex-wrap:wrap">
+  <div id="storage-warning" style="display:none;align-items:center;gap:10px;background:#fdecea;border:1.5px solid #e6a59c;color:#7a1f12;border-radius:12px;padding:10px 14px;margin:0 0 10px;font-size:0.85rem"></div>
+    <div id="wednesday-reminder" style="display:none;background:#fffbe6;border:1.5px solid #c9a84c;border-radius:12px;padding:12px 16px;margin-bottom:14px;align-items:center;gap:12px;flex-wrap:wrap">
     <span style="font-size:1.1rem">💾</span>
     <span id="backup-reminder-text" style="flex:1;font-size:0.88rem;color:#7a5c00">Thursday - time for your weekly backup!</span>
     <button onclick="backupData();document.getElementById('wednesday-reminder').style.display='none'" style="background:#c9a84c;color:#fff;border:none;border-radius:8px;padding:7px 14px;font-family:'Special Elite',cursive;font-size:0.82rem;cursor:pointer;white-space:nowrap">Back up now</button>
@@ -1587,6 +1594,7 @@ snApplyTheme();
       <div style="font-size:0.72rem;color:var(--muted);margin-bottom:12px">Back up saves a JSON file to your Files / Downloads. Keep it in iCloud Drive for safety. Restore loads a backup back in.</div>
       <div style="display:flex;flex-direction:column;gap:10px">
         <div class="backup-age" data-style="line" style="flex-basis:100%"></div>
+        <div id="storage-gauge"></div>
         <button class="btn-primary" onclick="backupData()" style="min-height:48px">💾&nbsp; Back up all data</button>
         <button class="btn-primary" style="background:var(--violin);min-height:48px" onclick="document.getElementById('admin-restore-file-input').click()">📂&nbsp; Restore from backup</button>
         <div id="old-sketches-box" style="display:none;border-top:1px dashed var(--warm);padding-top:10px;margin-top:4px"></div>
@@ -2387,22 +2395,33 @@ snApplyTheme();
 <div class="modal-overlay" id="session-modal" style="z-index:260" onclick="if(event.target===this)closeSessionEditor()">
   <div class="modal" style="max-width:640px">
     <h2 id="session-modal-title">🎤 New session</h2>
-    <div id="session-kinds" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px"></div>
-    <div style="display:grid;grid-template-columns:1fr 160px;gap:8px">
-      <div><label class="sess-lab">What was it?</label><input type="text" id="sess-title" placeholder="e.g. Christmas play-through with piano" style="width:100%;box-sizing:border-box"></div>
-      <div><label class="sess-lab">Date</label><input type="date" id="sess-date" style="width:100%;box-sizing:border-box"></div>
+    <!-- BEFORE: planning, filled in ahead of the day -->
+    <div class="sess-part">
+      <div class="sess-part-head">📋 Before the session</div>
+      <div id="session-kinds" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px"></div>
+      <div style="display:grid;grid-template-columns:1fr 160px;gap:8px">
+        <div><label class="sess-lab">What is it?</label><input type="text" id="sess-title" placeholder="e.g. Christmas play-through with piano" style="width:100%;box-sizing:border-box"></div>
+        <div><label class="sess-lab">Date</label><input type="date" id="sess-date" style="width:100%;box-sizing:border-box"></div>
+      </div>
+      <label class="sess-lab">Accompanist or guest</label>
+      <input type="text" id="sess-guest" placeholder="Who's coming in, e.g. pianist, visiting teacher, player" style="width:100%;box-sizing:border-box">
+      <label class="sess-lab">🎻 Who's playing, and what</label>
+      <div id="sess-players"></div>
+      <button onclick="sessAddPlayer()" style="background:#fff;border:1.5px dashed var(--viola);color:var(--viola);border-radius:999px;padding:6px 14px;font-family:'Special Elite',cursive;font-size:0.82rem;cursor:pointer;margin-top:4px">＋ Add a player</button>
+      <label class="sess-lab">☑️ To get ready beforehand</label>
+      <div id="sess-prep"></div>
+      <button onclick="sessAddPrep()" style="background:#fff;border:1.5px dashed var(--viola);color:var(--viola);border-radius:999px;padding:6px 14px;font-family:'Special Elite',cursive;font-size:0.82rem;cursor:pointer;margin-top:4px">＋ Add something to get ready</button>
     </div>
-    <label class="sess-lab">Accompanist or guest</label>
-    <input type="text" id="sess-guest" placeholder="Who came in, e.g. pianist, visiting teacher, player" style="width:100%;box-sizing:border-box">
-    <label class="sess-lab">Who played</label>
-    <div id="sess-players"></div>
-    <button onclick="sessAddPlayer()" style="background:#fff;border:1.5px dashed var(--viola);color:var(--viola);border-radius:999px;padding:6px 14px;font-family:'Special Elite',cursive;font-size:0.82rem;cursor:pointer;margin-top:4px">＋ Add a player</button>
-    <label class="sess-lab">✅ What worked well</label>
-    <textarea id="sess-good" rows="3" oninput="autoGrow(this)" style="width:100%;box-sizing:border-box"></textarea>
-    <label class="sess-lab">🔄 What I'd do differently next time</label>
-    <textarea id="sess-next" rows="3" oninput="autoGrow(this)" style="width:100%;box-sizing:border-box"></textarea>
-    <label class="sess-lab">📝 Other notes</label>
-    <textarea id="sess-notes" rows="2" oninput="autoGrow(this)" style="width:100%;box-sizing:border-box"></textarea>
+    <!-- AFTER: the write-up -->
+    <div class="sess-part" style="margin-top:12px">
+      <div class="sess-part-head">📝 After the session</div>
+      <label class="sess-lab">✅ What worked well</label>
+      <textarea id="sess-good" rows="3" oninput="autoGrow(this)" style="width:100%;box-sizing:border-box"></textarea>
+      <label class="sess-lab">🔄 What I'd do differently next time</label>
+      <textarea id="sess-next" rows="3" oninput="autoGrow(this)" style="width:100%;box-sizing:border-box"></textarea>
+      <label class="sess-lab">📝 Other notes</label>
+      <textarea id="sess-notes" rows="2" oninput="autoGrow(this)" style="width:100%;box-sizing:border-box"></textarea>
+    </div>
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:14px;flex-wrap:wrap">
       <button id="sess-delete" onclick="deleteSession()" style="background:none;border:none;color:#c0392b;font-family:'Special Elite',cursive;cursor:pointer;text-decoration:underline">🗑 Delete</button>
       <span style="display:flex;gap:8px">
@@ -2894,6 +2913,15 @@ let movingStudentId = null;
 // ── PERSISTENCE ───────────────────────────────────────────────────────────
 function save() {
   try { absenceTypesFollowLog(); } catch (e) {}
+  try { saveInner(); } catch (e) {
+    // Safari refuses when its storage for the app is full
+    if (e && (e.name === 'QuotaExceededError' || e.code === 22 || /quota/i.test(e.message || ''))) {
+      alert('⚠️ This change couldn’t be saved because the iPad’s storage for the app is full. Back up now (Admin → Backup & restore), then ask Claude about tidying old data.');
+    } else throw e;
+  }
+  try { refreshStorageGauge(); } catch (e) {}
+}
+function saveInner() {
   localStorage.setItem('studio_students',          JSON.stringify(students));
   try { renderUrgentBanner(); } catch (e) {}
   localStorage.setItem('studio_custom_chips',      JSON.stringify(customChips));
@@ -3305,6 +3333,7 @@ function logPastAttendance(id, dateStr, status) {
 }
 function renderToday() {
   syncRequestedMovesToWeek();
+  try { refreshStorageGauge(); } catch (e) {}
   const now = effectiveNow();
   const dayName = todayDayName();
   document.getElementById('today-heading').textContent =
@@ -11168,6 +11197,11 @@ function renderSessionsList() {
       + '<div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><strong style="font-size:0.95rem">' + k.icon + ' ' + esc(x.title || k.label) + '</strong>'
       + '<span style="font-size:0.75rem;color:var(--muted);white-space:nowrap">' + esc(sessDateLabel(x.date)) + '</span></div>'
       + (x.guest ? '<div style="font-size:0.8rem;margin-top:3px">🎹 ' + esc(x.guest) + '</div>' : '')
+      + ((x.prep || []).length ? (function() {
+          const done = x.prep.filter(function(it){ return it.done; }).length, left = x.prep.filter(function(it){ return !it.done; });
+          return '<div style="font-size:0.8rem;margin-top:3px;color:' + (left.length ? '#b7791f' : 'var(--viola)') + '">☑️ ' + done + '/' + x.prep.length + ' ready'
+            + (left.length ? ': still to do ' + left.map(function(it){ return esc(it.text); }).join(', ') : ', all done') + '</div>';
+        })() : '')
       + (who ? '<div style="font-size:0.8rem;margin-top:3px">🎻 ' + who + '</div>' : '')
       + (x.good ? '<div style="font-size:0.78rem;margin-top:5px;white-space:pre-line"><b style="color:var(--viola)">✅ Worked well:</b> ' + esc(x.good) + '</div>' : '')
       + (x.next ? '<div style="font-size:0.78rem;margin-top:3px;white-space:pre-line"><b style="color:var(--violin)">🔄 Next time:</b> ' + esc(x.next) + '</div>' : '')
@@ -11181,49 +11215,98 @@ function renderSessKinds() {
     return '<button type="button" data-sesskind="1" onclick="sessKind=\'' + k.id + '\';renderSessKinds()" style="padding:6px 12px;border-radius:999px;font-family:\'Special Elite\',cursive;font-size:0.8rem;cursor:pointer;border:1.5px solid var(--viola);background:' + (on ? 'var(--viola)' : '#fff') + ';color:' + (on ? '#fff' : 'var(--ink)') + '">' + k.icon + ' ' + k.label + '</button>';
   }).join('');
 }
-// Read what's typed in the player rows before redrawing them
+// Each player can play several pieces: pl.pieces = ['…', '…'] (older write-ups
+// have a single pl.piece, which is read as a one-piece list)
+function sessPiecesOf(pl) { return Array.isArray(pl.pieces) ? pl.pieces : (pl.piece ? [pl.piece] : []); }
+// Keep what's half-typed in a "type something else" box when redrawing
 function sessReadPlayers() {
   document.querySelectorAll('#sess-players .sess-player').forEach(function(row, i) {
     if (!sessPlayers[i]) return;
     sessPlayers[i].sid = row.querySelector('select.sess-who').value;
-    const pick = row.querySelector('select.sess-piece'), typed = row.querySelector('input.sess-typed');
-    if (pick && pick.value && pick.value !== '__type') { sessPlayers[i].piece = pick.value; sessPlayers[i].typing = false; }
-    else if (typed) { sessPlayers[i].piece = typed.value.trim(); sessPlayers[i].typing = true; }
+    const typed = row.querySelector('input.sess-typed'); sessPlayers[i].draft = typed ? typed.value : '';
   });
 }
-// Choosing "Type something else…" swaps the piece list for a box
-function sessPiecePicked(i, sel) {
+function sessAddPiece(i, val) {
   sessReadPlayers();
-  if (sel.value === '__type') { sessPlayers[i].typing = true; sessPlayers[i].piece = ''; renderSessPlayers();
-    const box = document.querySelectorAll('#sess-players .sess-player')[i]; if (box) { const inp = box.querySelector('input.sess-typed'); if (inp) inp.focus(); } }
+  const pl = sessPlayers[i]; if (!pl) return;
+  const list = sessPiecesOf(pl).slice();
+  val = String(val || '').trim();
+  if (val && list.indexOf(val) < 0) list.push(val);
+  pl.pieces = list; delete pl.piece; pl.draft = ''; pl.typing = false;
+  renderSessPlayers();
+}
+function sessPiecePicked(i, sel) {
+  if (sel.value === '__type') {
+    sessReadPlayers(); sessPlayers[i].typing = true; renderSessPlayers();
+    const row = document.querySelectorAll('#sess-players .sess-player')[i]; const inp = row && row.querySelector('input.sess-typed'); if (inp) inp.focus();
+    return;
+  }
+  if (sel.value) sessAddPiece(i, sel.value);
+}
+function sessRemovePiece(i, k) {
+  sessReadPlayers();
+  const pl = sessPlayers[i]; if (!pl) return;
+  const list = sessPiecesOf(pl).slice(); list.splice(k, 1); pl.pieces = list; delete pl.piece;
+  renderSessPlayers();
 }
 function renderSessPlayers() {
   const pupils = students.filter(function(s){ return !s.retired; }).sort(function(a, b){ return a.name.localeCompare(b.name); });
   document.getElementById('sess-players').innerHTML = sessPlayers.map(function(pl, i) {
-    const s = getStudent(pl.sid);
-    // Their Working On pieces (and technical) to choose from, or type something else
-    const opts = (s ? (s.pieces || []).map(function(pc, j){ return pc && String(pc).trim() ? { t: String(pc).trim(), full: pieceDisplayTitle(s, j), g: pieceGroupOf(s, j) } : null; }).filter(Boolean) : []);
-    const known = opts.some(function(o){ return o.full === pl.piece || o.t === pl.piece; });
-    const typing = !s || !opts.length || pl.typing || (pl.piece && !known);
-    const pieceSel = '<select class="sess-piece" onchange="sessPiecePicked(' + i + ',this)" style="font-family:\'Special Elite\',cursive;min-width:0"' + (s ? '' : ' disabled') + '>'
-      + '<option value="">' + (s ? 'Choose what they played…' : 'Choose the pupil first') + '</option>'
-      + opts.filter(function(o){ return o.g !== 'tech'; }).map(function(o){ return '<option value="' + esc(o.full) + '"' + (o.full === pl.piece ? ' selected' : '') + '>🎵 ' + esc(o.full) + '</option>'; }).join('')
-      + opts.filter(function(o){ return o.g === 'tech'; }).map(function(o){ return '<option value="' + esc(o.full) + '"' + (o.full === pl.piece ? ' selected' : '') + '>🔧 ' + esc(o.full) + '</option>'; }).join('')
-      + '<option value="__type">✏️ Type something else…</option></select>';
+    const s = getStudent(pl.sid), chosen = sessPiecesOf(pl);
+    // Their Working On pieces (and technical) that aren't already chosen
+    const opts = (s ? (s.pieces || []).map(function(pc, j){ return pc && String(pc).trim() ? { full: pieceDisplayTitle(s, j), g: pieceGroupOf(s, j) } : null; }).filter(Boolean) : [])
+      .filter(function(o){ return chosen.indexOf(o.full) < 0; });
+    const typing = s && (pl.typing || !((s.pieces || []).some(function(pc){ return pc && String(pc).trim(); })));
+    const chips = chosen.map(function(pc, k) {
+      return '<span style="display:inline-flex;align-items:center;gap:4px;background:var(--piece-bg);border:1.5px solid var(--piece-bd);border-radius:999px;padding:3px 4px 3px 10px;font-size:0.8rem;margin:0 4px 4px 0">' + esc(pc)
+        + '<button type="button" onclick="sessRemovePiece(' + i + ',' + k + ')" title="Remove" style="background:none;border:none;color:var(--muted);font-size:1rem;line-height:1;cursor:pointer;padding:0 4px">×</button></span>';
+    }).join('');
+    const adder = !s ? '<span style="font-size:0.78rem;color:var(--muted)">Choose the pupil first</span>'
+      : typing ? '<span style="display:flex;gap:4px;min-width:0;width:100%"><input type="text" class="sess-typed" value="' + esc(pl.draft || '') + '" placeholder="Type a piece, then tap Add" onkeydown="if(event.key===\'Enter\'){event.preventDefault();sessAddPiece(' + i + ',this.value)}" style="flex:1;min-width:0">'
+          + '<button type="button" onclick="sessAddPiece(' + i + ',this.previousElementSibling.value)" style="background:var(--viola);color:#fff;border:none;border-radius:8px;padding:0 10px;font-family:\'Special Elite\',cursive;font-size:0.78rem;cursor:pointer">Add</button>'
+          + (opts.length ? '<button type="button" onclick="sessReadPlayers();sessPlayers[' + i + '].typing=false;renderSessPlayers()" title="Choose from their pieces" style="background:#fff;border:1.5px solid var(--warm);border-radius:8px;cursor:pointer;font-size:0.8rem">📋</button>' : '') + '</span>'
+      : '<select class="sess-piece" onchange="sessPiecePicked(' + i + ',this)" style="font-family:\'Special Elite\',cursive;min-width:0;width:100%">'
+          + '<option value="">' + (chosen.length ? '＋ Add another piece…' : 'Choose what they’re playing…') + '</option>'
+          + opts.filter(function(o){ return o.g !== 'tech'; }).map(function(o){ return '<option value="' + esc(o.full) + '">🎵 ' + esc(o.full) + '</option>'; }).join('')
+          + opts.filter(function(o){ return o.g === 'tech'; }).map(function(o){ return '<option value="' + esc(o.full) + '">🔧 ' + esc(o.full) + '</option>'; }).join('')
+          + '<option value="__type">✏️ Type something else…</option></select>';
     return '<div class="sess-player">'
-      + '<select class="sess-who" onchange="sessReadPlayers();sessPlayers[' + i + '].piece=\'\';sessPlayers[' + i + '].typing=false;renderSessPlayers()" style="font-family:\'Special Elite\',cursive;min-width:0"><option value="">Pupil…</option>'
+      + '<select class="sess-who" onchange="sessReadPlayers();sessPlayers[' + i + '].pieces=[];delete sessPlayers[' + i + '].piece;sessPlayers[' + i + '].typing=false;renderSessPlayers()" style="font-family:\'Special Elite\',cursive;min-width:0"><option value="">Pupil…</option>'
       + pupils.map(function(p){ return '<option value="' + p.id + '"' + (p.id === pl.sid ? ' selected' : '') + '>' + esc(p.name) + '</option>'; }).join('') + '</select>'
-      + (typing && s ? '<span style="display:flex;gap:4px;min-width:0"><input type="text" class="sess-typed" value="' + esc(pl.piece || '') + '" placeholder="Piece they played" style="flex:1;min-width:0">'
-          + (opts.length ? '<button type="button" onclick="sessReadPlayers();sessPlayers[' + i + '].typing=false;sessPlayers[' + i + '].piece=\'\';renderSessPlayers()" title="Choose from their pieces" style="background:#fff;border:1.5px solid var(--warm);border-radius:8px;cursor:pointer;font-size:0.8rem">📋</button>' : '') + '</span>'
-        : pieceSel)
-      + '<button type="button" onclick="sessReadPlayers();sessPlayers.splice(' + i + ',1);renderSessPlayers()" title="Remove" style="background:none;border:none;color:var(--muted);font-size:1.1rem;cursor:pointer">×</button></div>';
+      + '<span style="min-width:0">' + (chips ? '<div>' + chips + '</div>' : '') + adder + '</span>'
+      + '<button type="button" onclick="sessReadPlayers();sessPlayers.splice(' + i + ',1);renderSessPlayers()" title="Remove player" style="background:none;border:none;color:var(--muted);font-size:1.1rem;cursor:pointer">×</button></div>';
   }).join('') || '<div style="font-size:0.8rem;color:var(--muted);font-style:italic">No players added yet.</div>';
 }
-function sessAddPlayer() { sessReadPlayers(); sessPlayers.push({ sid: '', piece: '' }); renderSessPlayers(); }
+function sessAddPlayer() { sessReadPlayers(); sessPlayers.push({ sid: '', pieces: [] }); renderSessPlayers(); }
+// ☑️ Things to get ready for a session. A new session starts with these;
+// every line can be ticked, reworded or removed, and you can add your own.
+const SESSION_PREP_DEFAULTS = ['Details sent out to pupils', 'Details sent to the visitor', 'Music available', 'Stands available'];
+let sessPrep = [];
+function sessReadPrep() {
+  document.querySelectorAll('#sess-prep .sess-prep').forEach(function(row, i) {
+    if (!sessPrep[i]) return;
+    sessPrep[i].done = row.querySelector('input[type=checkbox]').checked;
+    sessPrep[i].text = row.querySelector('input[type=text]').value;
+  });
+}
+function renderSessPrep() {
+  document.getElementById('sess-prep').innerHTML = sessPrep.map(function(it, i) {
+    return '<div class="sess-prep' + (it.done ? ' done' : '') + '">'
+      + '<input type="checkbox"' + (it.done ? ' checked' : '') + ' onchange="this.parentNode.classList.toggle(\'done\', this.checked)">'
+      + '<input type="text" value="' + esc(it.text || '') + '" placeholder="Something to get ready">'
+      + '<button type="button" onclick="sessReadPrep();sessPrep.splice(' + i + ',1);renderSessPrep()" title="Remove" style="background:none;border:none;color:var(--muted);font-size:1.1rem;cursor:pointer">×</button></div>';
+  }).join('') || '<div style="font-size:0.8rem;color:var(--muted);font-style:italic">Nothing to get ready.</div>';
+}
+function sessAddPrep() {
+  sessReadPrep(); sessPrep.push({ text: '', done: false }); renderSessPrep();
+  const rows = document.querySelectorAll('#sess-prep .sess-prep'); const last = rows[rows.length - 1];
+  if (last) last.querySelector('input[type=text]').focus();
+}
 function openSessionEditor(id, presetDate) {
   const x = id ? studioSessions.find(function(s){ return s.id === id; }) : null;
   sessEditId = x ? x.id : null; sessKind = x ? x.kind : 'accomp';
-  sessPlayers = x ? JSON.parse(JSON.stringify(x.players || [])) : [{ sid: '', piece: '' }];
+  sessPlayers = x ? JSON.parse(JSON.stringify(x.players || [])) : [{ sid: '', pieces: [] }];
+  sessPrep = x ? JSON.parse(JSON.stringify(x.prep || [])) : SESSION_PREP_DEFAULTS.map(function(tx){ return { text: tx, done: false }; });
   document.getElementById('session-modal-title').textContent = x ? '🎤 Edit session' : '🎤 New session';
   document.getElementById('sess-delete').style.display = x ? '' : 'none';
   document.getElementById('sess-title').value = x ? (x.title || '') : '';
@@ -11232,13 +11315,13 @@ function openSessionEditor(id, presetDate) {
   document.getElementById('sess-good').value = x ? (x.good || '') : '';
   document.getElementById('sess-next').value = x ? (x.next || '') : '';
   document.getElementById('sess-notes').value = x ? (x.notes || '') : '';
-  renderSessKinds(); renderSessPlayers();
+  renderSessKinds(); renderSessPlayers(); renderSessPrep();
   document.getElementById('session-modal').classList.add('open');
   ['sess-good', 'sess-next', 'sess-notes'].forEach(function(k){ autoGrow(document.getElementById(k)); });
 }
 function closeSessionEditor() { document.getElementById('session-modal').classList.remove('open'); sessEditId = null; }
 function saveSession() {
-  sessReadPlayers();
+  sessReadPlayers(); sessReadPrep();
   const date = document.getElementById('sess-date').value;
   if (!date) { alert('Pick the date first.'); return; }
   let x = sessEditId ? studioSessions.find(function(s){ return s.id === sessEditId; }) : null;
@@ -11246,7 +11329,12 @@ function saveSession() {
   x.kind = sessKind; x.date = date;
   x.title = document.getElementById('sess-title').value.trim();
   x.guest = document.getElementById('sess-guest').value.trim();
-  x.players = sessPlayers.filter(function(pl){ return pl.sid; });
+  x.players = sessPlayers.filter(function(pl){ return pl.sid; }).map(function(pl) {
+    const list = sessPiecesOf(pl).slice();
+    if (pl.draft && pl.draft.trim() && list.indexOf(pl.draft.trim()) < 0) list.push(pl.draft.trim());   // typed but not added yet
+    return { sid: pl.sid, pieces: list, piece: list.join(', ') };
+  });
+  x.prep = sessPrep.filter(function(it){ return String(it.text || '').trim(); }).map(function(it){ return { text: String(it.text).trim(), done: !!it.done }; });
   x.good = document.getElementById('sess-good').value.trim();
   x.next = document.getElementById('sess-next').value.trim();
   x.notes = document.getElementById('sess-notes').value.trim();
@@ -18192,7 +18280,35 @@ function daysSinceBackup() {
   const a = new Date(); a.setHours(0, 0, 0, 0); const b = new Date(d); b.setHours(0, 0, 0, 0);
   return Math.max(0, Math.round((a - b) / 86400000));
 }
+// ── 📦 How full Safari's storage for the app is ──
+// Safari gives each website about 5 MB. Text is stored two bytes a character,
+// so this counts every saved item's characters × 2. Green below 60%, orange
+// to 85%, red above. Above 80% a note shows on Today until it's back down.
+const STORAGE_LIMIT_BYTES = 5 * 1024 * 1024;
+function storageUsedBytes() {
+  let n = 0;
+  try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); n += (k.length + (localStorage.getItem(k) || '').length) * 2; } } catch (e) {}
+  return n;
+}
+function storageMB(b) { return (b / (1024 * 1024)).toFixed(b < 1024 * 1024 ? 2 : 1); }
+function storageGaugeHTML() {
+  const used = storageUsedBytes(), pct = Math.min(100, Math.round(used / STORAGE_LIMIT_BYTES * 100));
+  const col = pct >= 85 ? '#c0392b' : pct >= 60 ? '#e67e22' : 'var(--viola)';
+  return '<div style="border:1.5px solid var(--warm);border-radius:10px;padding:8px 12px;background:#fff">'
+    + '<div style="display:flex;justify-content:space-between;font-size:0.8rem;margin-bottom:5px"><span>📦 Storage used on this iPad</span><strong style="color:' + col + '">' + storageMB(used) + ' MB of about 5 MB · ' + pct + '%</strong></div>'
+    + '<div style="height:10px;border-radius:999px;background:#ece8df;overflow:hidden"><div style="height:100%;width:' + Math.max(2, pct) + '%;background:' + col + '"></div></div>'
+    + '<div style="font-size:0.7rem;color:var(--muted);margin-top:5px">' + (pct >= 85 ? 'Nearly full. Back up now, then ask Claude about tidying old data.' : pct >= 60 ? 'Getting fuller. Worth keeping an eye on, and keep backing up.' : 'Plenty of room.') + '</div></div>';
+}
+function refreshStorageGauge() {
+  const g = document.getElementById('storage-gauge'); if (g) g.innerHTML = storageGaugeHTML();
+  const w = document.getElementById('storage-warning'); if (!w) return;
+  const pct = Math.round(storageUsedBytes() / STORAGE_LIMIT_BYTES * 100);
+  w.style.display = pct >= 80 ? 'flex' : 'none';
+  if (pct >= 80) w.innerHTML = '<span style="font-size:1.2rem">📦</span><span style="flex:1">Storage is ' + pct + '% full (' + storageMB(storageUsedBytes()) + ' MB of about 5 MB). Back up, and ask Claude about tidying old data.</span>'
+    + '<button onclick="showView(\'admin\');showAdminSection(\'backup\')" style="background:#c0392b;color:#fff;border:none;border-radius:8px;padding:6px 12px;font-family:\'Special Elite\',cursive;cursor:pointer">See it</button>';
+}
 function refreshBackupAge() {
+  try { refreshStorageGauge(); } catch (e) {}
   const days = daysSinceBackup();
   const words = days === null ? 'No backup yet' : days === 0 ? 'Backed up today' : days === 1 ? 'Backed up yesterday' : 'Last backup ' + days + ' days ago';
   // green = this week, orange = over a week, red = over two weeks / never
