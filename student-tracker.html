@@ -856,10 +856,33 @@
     border: 1.5px solid #e0ddd8; background: var(--paper); color: var(--ink); flex: 1; min-width: 160px;
   }
   .idea-canvas-wrap {
-    flex: 1; overflow: hidden; margin: 8px 12px 12px; border-radius: 10px;
-    background: #fdfcf8; border: 1px solid #e0ddd8; min-height: 0;
+    flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; margin: 8px 12px 12px; border-radius: 12px;
+    background: #efe6d6; min-height: 0;
   }
-  .idea-canvas { position: relative; width: 100%; height: 100%; touch-action: none; }
+  /* Pinned notes in a tidy grid, like the To remember board on Week */
+  .idea-canvas { position: relative; min-height: 100%; box-sizing: border-box; padding: 26px 16px 22px;
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 28px 18px; align-items: start; }
+  .idea-grid .idea-note { position: relative; cursor: default; overflow: visible; min-height: 130px;
+    border-radius: 3px 3px 10px 3px; padding: 16px 12px 12px; box-shadow: 0 5px 10px rgba(60,40,10,0.18);
+    touch-action: auto; -webkit-user-select: auto; user-select: auto; }
+  .idea-grid .idea-note-top { justify-content: flex-start; align-items: center; gap: 8px; }
+  .idea-grid .idea-note-top .idea-font-group { margin-left: auto; }
+  .idea-grid .idea-note-top > .idea-note-del:first-of-type { order: 5; font-size: 1rem; padding: 0 4px; }
+  /* 🎻 My practice: a year of little boxes, one per day */
+  .mp-card { background: #fff; border: 1.5px solid var(--warm); border-radius: 14px; padding: 12px 14px 14px; margin-top: 18px; box-shadow: var(--shadow); }
+  .mp-grid { display: grid; grid-template-columns: 22px repeat(31, minmax(0, 1fr)); gap: 2px; margin-top: 8px; }
+  .mp-grid .mp-lab { font-size: 0.62rem; color: var(--muted); display: flex; align-items: center; justify-content: center; }
+  .mp-cell { aspect-ratio: 1; border: 1px solid #d9d4c8; border-radius: 3px; background: #fff; padding: 0; cursor: pointer; position: relative; }
+  .mp-cell.none { background: repeating-linear-gradient(45deg, transparent 0 3px, #eee9df 3px 4px); border-color: transparent; cursor: default; }
+  .mp-cell.future { opacity: 0.45; cursor: default; }
+  .mp-cell.today { outline: 2px solid var(--ink); outline-offset: 0; }
+  .mp-cell.sel { outline: 3px solid #e8a33c; outline-offset: 1px; z-index: 1; }
+  .mp-key { display: inline-flex; align-items: center; gap: 6px; border: 1.5px solid var(--warm); background: #fff; border-radius: 999px; padding: 5px 11px 5px 6px; font-family: 'Special Elite', cursive; font-size: 0.8rem; color: var(--ink); cursor: pointer; }
+  .mp-key.on { border-color: var(--ink); background: var(--soft-green2); }
+  .mp-sw { width: 16px; height: 16px; border-radius: 4px; border: 1px solid rgba(0,0,0,0.15); display: inline-block; }
+  .idea-pin { position: absolute; top: -12px; left: 50%; transform: translateX(-50%); font-size: 1.1rem; pointer-events: none; }
+  .idea-grid .idea-note textarea { flex: none; min-height: 80px; overflow: hidden; }
+  .idea-grid .idea-note-canvas { height: auto; }
   .idea-note {
     position: absolute; border-radius: 8px; padding: 10px 10px 8px;
     box-shadow: 0 3px 8px rgba(5,39,11,0.18); cursor: grab;
@@ -903,7 +926,7 @@
     border-radius: 4px; background: rgba(255,255,255,0.4);
   }
   .idea-canvas-empty {
-    position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%);
+    grid-column: 1 / -1; justify-self: center; margin-top: 40px;
     color: var(--muted); font-size: 0.85rem; font-style: italic; text-align: center; width: 260px;
   }
 
@@ -1069,6 +1092,7 @@ snApplyTheme();
   <div id="unlogged-box" style="display:none"></div>
   <div id="friday-imp-box" style="display:none"></div>
   <div id="today-list"></div>
+  <div id="my-practice"></div>
 </div>
 
 <!-- WEEK VIEW -->
@@ -1629,13 +1653,12 @@ snApplyTheme();
       <button class="idea-btn-sm" onclick="deleteCurrentIdeaBoard()">✕ Delete this board</button>
     </div>
     <div class="idea-header-btns" style="padding:0 16px 10px">
-      <button class="idea-btn-sm dark" onclick="addIdeaNote('text')">+ Text idea</button>
-      <button class="idea-btn-sm blue" onclick="addIdeaNote('drawing')">✏️ Drawing idea</button>
-      <button class="idea-btn-sm green" onclick="addIdeaNote('stave')">🎼 Stave idea</button>
+      <button class="idea-btn-sm dark" onclick="addIdeaNote('text')">+ New idea</button>
     </div>
-    <p style="padding:0 16px;font-size:0.75rem;color:var(--muted);margin:0 0 6px">Drag ideas wherever feels right, colour them however makes sense to you. Nothing here needs ordering.</p>
+    <div id="idea-drawings-tidy" style="display:none;margin:0 16px 8px;padding:8px 12px;background:#fff3e0;border:1.5px solid #e8c48a;border-radius:10px;font-size:0.8rem;color:#7a5200;align-items:center;gap:10px;flex-wrap:wrap"></div>
+    <p style="padding:0 16px;font-size:0.75rem;color:var(--muted);margin:0 0 6px">Newest ideas go at the top. Tap the dot to change a note's colour.</p>
     <div class="idea-canvas-wrap" id="ideaCanvasWrap">
-      <div class="idea-canvas" id="ideaCanvas"></div>
+      <div class="idea-canvas idea-grid" id="ideaCanvas"></div>
     </div>
   </div>
 </div>
@@ -3356,6 +3379,7 @@ function renderToday() {
   syncRequestedMovesToWeek();
   try { refreshStorageGauge(); } catch (e) {}
   try { renderTodaySessions(); } catch (e) {}
+  try { renderMyPractice(); } catch (e) {}
   const now = effectiveNow();
   const dayName = todayDayName();
   document.getElementById('today-heading').textContent =
@@ -13464,6 +13488,97 @@ function saveQuickCapture() {
 }
 
 // ── END OF DAY CHECKLIST ──────────────────────────────────────────────────
+// ── 🎻 MY PRACTICE: a year in little boxes ───────────────────────────────
+// One box per day (months down the side, days 1 to 31 across). Pick a day
+// (today is picked to start with), then tap a colour. Colours follow the theme.
+// Stored as { 'YYYY-MM-DD': level } in studio_my_practice.
+let myPractice = {};
+try { myPractice = JSON.parse(localStorage.getItem('studio_my_practice') || '{}') || {}; } catch (e) { myPractice = {}; }
+let mpYear = null, mpSel = null, mpEditing = false;
+// Your own words for each colour (editable with ✏️), saved in studio_my_practice_labels
+let myPracticeLabels = [];
+try { myPracticeLabels = JSON.parse(localStorage.getItem('studio_my_practice_labels') || '[]') || []; } catch (e) { myPracticeLabels = []; }
+const MP_LEVELS = [
+  { n: 1, label: 'A little', col: 'var(--sky)' },
+  { n: 2, label: 'Some', col: 'var(--string)' },
+  { n: 3, label: 'Good', col: 'var(--violin)' },
+  { n: 4, label: 'Lots', col: 'var(--viola)' },
+  { n: 5, label: 'Rest day', col: '#d8d2c4' }
+];
+function mpLabel(l) { const s = myPracticeLabels[l.n - 1]; return (typeof s === 'string' && s.trim()) ? s.trim() : l.label; }
+function mpEditWords() { mpEditing = true; renderMyPractice(); }
+function mpSaveWords() {
+  myPracticeLabels = MP_LEVELS.map(function(l){ const el = document.getElementById('mp-word-' + l.n); return el ? el.value.trim() : ''; });
+  localStorage.setItem('studio_my_practice_labels', JSON.stringify(myPracticeLabels));
+  mpEditing = false; renderMyPractice();
+}
+function mpResetWords() {
+  MP_LEVELS.forEach(function(l){ const el = document.getElementById('mp-word-' + l.n); if (el) el.value = l.label; });
+}
+function mpColour(n) { const l = MP_LEVELS.find(function(x){ return x.n === n; }); return l ? l.col : '#fff'; }
+function saveMyPractice() { localStorage.setItem('studio_my_practice', JSON.stringify(myPractice)); }
+function renderMyPractice() {
+  const box = document.getElementById('my-practice'); if (!box) return;
+  const now = effectiveNow(); now.setHours(0, 0, 0, 0);
+  const todayKey = scalYmd(now);
+  if (mpYear === null) mpYear = now.getFullYear();
+  if (!mpSel) mpSel = todayKey;
+  const M = ['J','F','M','A','M','J','J','A','S','O','N','D'];
+  let cells = '<span></span>';
+  for (let d = 1; d <= 31; d++) cells += '<span class="mp-lab">' + (d % 5 === 0 || d === 1 ? d : '') + '</span>';
+  let days = 0, monthDays = 0;
+  for (let m = 0; m < 12; m++) {
+    cells += '<span class="mp-lab">' + M[m] + '</span>';
+    const dim = new Date(mpYear, m + 1, 0).getDate();
+    for (let d = 1; d <= 31; d++) {
+      if (d > dim) { cells += '<span class="mp-cell none"></span>'; continue; }
+      const key = mpYear + '-' + String(m + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+      const v = myPractice[key] || 0, future = key > todayKey;
+      if (v && v < 5) { days++; if (mpYear === now.getFullYear() && m === now.getMonth()) monthDays++; }
+      cells += '<button class="mp-cell' + (future ? ' future' : '') + (key === todayKey ? ' today' : '') + (key === mpSel ? ' sel' : '') + '"'
+        + (future ? ' disabled' : ' onclick="mpPick(\'' + key + '\')"')
+        + ' title="' + d + ' ' + M[m] + '" style="background:' + mpColour(v) + '"></button>';
+    }
+  }
+  const selD = scalFromYmd(mpSel), selV = myPractice[mpSel] || 0;
+  const selLabel = mpSel === todayKey ? 'Today' : selD.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+  box.innerHTML = '<div class="mp-card">'
+    + '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">'
+    + '<strong style="font-size:1rem;color:var(--ink)">🎻 My practice</strong>'
+    + '<button onclick="mpYear--;renderMyPractice()" style="background:none;border:none;cursor:pointer;font-size:1rem;color:var(--muted)" title="Last year">‹</button>'
+    + '<span style="font-size:0.85rem">' + mpYear + '</span>'
+    + '<button onclick="mpYear++;renderMyPractice()" style="background:none;border:none;cursor:pointer;font-size:1rem;color:var(--muted)" title="Next year">›</button>'
+    + '<span style="margin-left:auto;font-size:0.75rem;color:var(--muted)">' + (mpYear === now.getFullYear() ? monthDays + ' days this month · ' : '') + days + ' days this year</span>'
+    + '<button onclick="mpEditWords()" title="Change the words" style="background:none;border:1.5px solid var(--warm);border-radius:8px;padding:3px 8px;cursor:pointer;font-family:\'Special Elite\',cursive;font-size:0.75rem;color:var(--ink)">✏️ Words</button></div>'
+    + '<div class="mp-grid">' + cells + '</div>'
+    + (mpEditing ? '<div style="margin-top:10px;background:var(--soft-green3);border:1.5px dashed var(--string);border-radius:10px;padding:10px 12px">'
+        + '<div style="font-size:0.8rem;font-weight:700;color:var(--ink);margin-bottom:6px">✏️ Your words for each colour</div>'
+        + MP_LEVELS.map(function(l) {
+            return '<div style="display:flex;align-items:center;gap:8px;margin:5px 0"><span class="mp-sw" style="background:' + l.col + ';width:20px;height:20px"></span>'
+              + '<input id="mp-word-' + l.n + '" value="' + esc(mpLabel(l)) + '" placeholder="' + esc(l.label) + '" maxlength="30" style="flex:1;max-width:260px;padding:6px 9px;border-radius:8px;border:1.5px solid var(--warm);font-family:\'Special Elite\',cursive;font-size:0.85rem"></div>';
+          }).join('')
+        + '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">'
+        + '<button class="mp-key" style="background:var(--viola);color:#fff;border-color:var(--viola)" onclick="mpSaveWords()">✓ Save</button>'
+        + '<button class="mp-key" onclick="mpEditing=false;renderMyPractice()">Cancel</button>'
+        + '<button class="mp-key" onclick="mpResetWords()">↺ Back to the original words</button></div></div>' : '')
+    + '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:10px">'
+    + '<span style="font-size:0.85rem;font-weight:700;color:var(--ink);min-width:64px">' + selLabel + ':</span>'
+    + MP_LEVELS.map(function(l) {
+        return '<button class="mp-key' + (selV === l.n ? ' on' : '') + '" onclick="mpSet(' + l.n + ')"><span class="mp-sw" style="background:' + l.col + '"></span>' + esc(mpLabel(l)) + '</button>';
+      }).join('')
+    + (selV ? '<button class="mp-key" onclick="mpSet(0)">✕ Clear</button>' : '')
+    + '</div>'
+    + '<div style="font-size:0.7rem;color:var(--muted);margin-top:6px">Tap a box to pick another day, then tap a colour.</div>'
+    + '</div>';
+}
+function mpPick(key) { mpSel = key; renderMyPractice(); }
+function mpSet(n) {
+  if (!mpSel) return;
+  if (n) myPractice[mpSel] = n; else delete myPractice[mpSel];
+  saveMyPractice();
+  renderMyPractice();
+}
+
 // ── IDEA BOARD ─────────────────────────────────────────────────────────────
 // Ported from the Weekly Plan app. Adapted to Studio Notebook's storage
 // pattern: its own top-level variable + localStorage key (studio_idea_boards),
@@ -13629,10 +13744,7 @@ function openIdeaBoard() {
 
 // Rotating the iPad changes the board size, so re-render (which re-clamps)
 // to keep every note on screen.
-window.addEventListener('resize', function() {
-  const overlay = document.getElementById('ideaOverlay');
-  if (overlay && overlay.style.display === 'flex') renderIdeaBoard();
-});
+// (Notes now sit in a grid, so nothing needs re-placing when the iPad rotates.)
 
 function closeIdeaBoard() {
   document.getElementById('ideaOverlay').style.display = 'none';
@@ -13677,6 +13789,8 @@ function addIdeaNote(type) {
     color: IDEA_COLORS[Math.floor(Math.random() * IDEA_COLORS.length)],
     rot: Math.round((Math.random() * 6 - 3) * 10) / 10
   };
+  ideaEnsureOrder(notes);
+  note.order = notes.reduce(function(m, n){ return Math.min(m, n.order); }, 0) - 1;
   notes.push(note);
   saveIdeaBoards();
   renderIdeaBoard();
@@ -13972,55 +14086,72 @@ function stepNoteFont(note, dir) {
   note.fontSize = IDEA_FONT_SIZES[next];
   saveIdeaBoards();
   const el = document.querySelector('[data-note-id="' + note.id + '"] textarea');
-  if (el) el.style.fontSize = note.fontSize + 'rem';
+  if (el) { el.style.fontSize = note.fontSize + 'rem'; autoGrow(el); }
+}
+
+// 🧹 Drawing and stave ideas are no longer made (they used a lot of storage).
+// Any old ones still show, and this offers to clear them from every board.
+// A drawing note that also has typed words keeps the words as a text idea.
+function ideaDrawingNotes() {
+  const out = [];
+  (ideaBoards || []).forEach(function(b) { (b.notes || []).forEach(function(n) { if (n.type === 'drawing' || n.type === 'stave') out.push(n); }); });
+  return out;
+}
+function renderIdeaDrawingsTidy() {
+  const box = document.getElementById('idea-drawings-tidy'); if (!box) return;
+  const list = ideaDrawingNotes();
+  if (!list.length) { box.style.display = 'none'; box.innerHTML = ''; return; }
+  const kb = Math.max(1, Math.round(JSON.stringify(list).length / 1024));
+  box.style.display = 'flex';
+  box.innerHTML = '<span style="font-size:1.1rem">🧹</span><span style="flex:1;min-width:180px">You have ' + list.length + ' old drawing or stave idea' + (list.length === 1 ? '' : 's') + ', using about ' + kb + ' KB.</span>'
+    + '<button class="idea-btn-sm dark" onclick="removeIdeaDrawings()">Remove them</button>';
+}
+function removeIdeaDrawings() {
+  const list = ideaDrawingNotes(); if (!list.length) return;
+  if (!confirm('Remove ' + list.length + ' drawing or stave idea' + (list.length === 1 ? '' : 's') + ' from all your boards? Any words typed on them are kept as text ideas.')) return;
+  ideaBoards.forEach(function(b) {
+    b.notes = (b.notes || []).filter(function(n) {
+      if (n.type !== 'drawing' && n.type !== 'stave') return true;
+      if (String(n.text || '').trim()) { n.type = 'text'; n.strokes = []; return true; }
+      return false;
+    });
+  });
+  ideaRedoStacks.clear();
+  saveIdeaBoards();
+  renderIdeaBoard();
+  try { refreshStorageGauge(); } catch (e) {}
 }
 
 function renderIdeaBoard() {
   const canvas = document.getElementById('ideaCanvas');
   if (!canvas) return;
   renderIdeaBoardSelector();
+  renderIdeaDrawingsTidy();
   const notes = getIdeaNotes();
   canvas.innerHTML = '';
 
   if (!notes.length) {
     const empty = document.createElement('div');
     empty.className = 'idea-canvas-empty';
-    empty.textContent = 'Nothing here yet - tap "+ Text idea" or "✏️ Drawing idea" to drop the first one.';
+    empty.textContent = 'Nothing here yet - tap "+ New idea" to drop the first one.';
     canvas.appendChild(empty);
     return;
   }
 
-  // Rescue anything sitting outside the board (e.g. notes created when the
-  // board still scrolled, or after rotating the iPad). Saves only if something
-  // actually moved, so this is a no-op on a tidy board.
-  const bounds = ideaBoardBounds();
-  let anyMoved = false;
-  notes.forEach(function(note) {
-    if (!note.width || !note.height || note.width !== note.height) {
-      const size = Math.max(note.width || IDEA_DEFAULT_SIZE, note.height || IDEA_DEFAULT_SIZE);
-      note.width = size;
-      note.height = size;
-      anyMoved = true;
-    }
-    if (clampIdeaNote(note, bounds)) anyMoved = true;
-  });
-  if (anyMoved) saveIdeaBoards();
-
-  // Seed the z-counter above the highest z already saved on this board.
-  notes.forEach(function(n){ if (n.z && n.z > ideaHighestZ) ideaHighestZ = n.z; });
-
-  notes.forEach(function(note) {
+  // Notes sit in a pinned grid now (no dragging). Older boards keep the
+  // reading order they had when notes were placed by hand: top to bottom,
+  // then left to right. New notes go first.
+  if (ideaEnsureOrder(notes)) saveIdeaBoards();
+  const TILTS = [-1.4, 1.1, -0.6, 1.4, -1, 0.7];
+  notes.slice().sort(function(a, b){ return a.order - b.order; }).forEach(function(note, idx) {
     const el = document.createElement('div');
     el.className = 'idea-note';
     el.dataset.noteId = note.id;
-    el.style.left = note.x + 'px';
-    el.style.top = note.y + 'px';
-    el.style.width = note.width + 'px';
-    el.style.height = note.height + 'px';
     el.style.background = note.color;
-    if (note.z) el.style.zIndex = note.z;
-    // Rotation only - a constant transform, never changed during drag.
-    el.style.transform = 'rotate(' + note.rot + 'deg)';
+    el.style.transform = 'rotate(' + TILTS[idx % TILTS.length] + 'deg)';
+    const pin = document.createElement('span');
+    pin.className = 'idea-pin'; pin.textContent = '📌';
+    el.appendChild(pin);
 
     const top = document.createElement('div');
     top.className = 'idea-note-top';
@@ -14105,19 +14236,25 @@ function renderIdeaBoard() {
       ta.placeholder = 'an idea…';
       ta.style.fontSize = (note.fontSize || IDEA_DEFAULT_FONT) + 'rem';
       ta.addEventListener('change', function() { note.text = ta.value; saveIdeaBoards(); });
-      ta.addEventListener('pointerdown', function(e) { e.stopPropagation(); });
+      ta.addEventListener('input', function() { note.text = ta.value; autoGrow(ta); });
       el.appendChild(ta);
+      canvas.appendChild(el);
+      autoGrow(ta);
+      return;
     }
-
-    const handle = document.createElement('div');
-    handle.className = 'idea-resize-handle';
-    handle.title = 'Drag to resize';
-    el.appendChild(handle);
-
-    makeIdeaNoteDraggable(el, note);
-    makeIdeaNoteResizable(el, handle, note, noteCanvas);
     canvas.appendChild(el);
   });
+}
+// Gives every note an order number, once, from where it used to sit on the
+// old drag-around board. Returns true if anything changed.
+function ideaEnsureOrder(notes) {
+  if (notes.every(function(n){ return typeof n.order === 'number'; })) return false;
+  const placed = notes.filter(function(n){ return typeof n.order === 'number'; });
+  let next = placed.reduce(function(m, n){ return Math.max(m, n.order); }, -1) + 1;
+  notes.filter(function(n){ return typeof n.order !== 'number'; })
+    .sort(function(a, b){ return Math.round((a.y || 0) / 120) - Math.round((b.y || 0) / 120) || (a.x || 0) - (b.x || 0); })
+    .forEach(function(n){ n.order = next++; });
+  return true;
 }
 
 // ── PENCIL KEYBOARD ────────────────────────────────────────────────────────
@@ -18528,6 +18665,8 @@ function backupData() {
     studio_schoolyear_bumped: localStorage.getItem('studio_schoolyear_bumped') || '',
     studio_idea_boards:   localStorage.getItem('studio_idea_boards')   || '[]',
     studio_idea_current:  localStorage.getItem('studio_idea_current')  || '',
+    studio_my_practice:   localStorage.getItem('studio_my_practice')   || '{}',
+    studio_my_practice_labels: localStorage.getItem('studio_my_practice_labels') || '[]',
     studio_extra_lessons: localStorage.getItem('studio_extra_lessons') || '{}',
     studio_technique_defaults: localStorage.getItem('studio_technique_defaults') || '[]',
     studio_technique_sets: localStorage.getItem('studio_technique_sets') || '',
@@ -18584,7 +18723,7 @@ function restoreData(event) {
       const keys = ['studio_students','studio_custom_chips','studio_deleted_builtins','studio_custom_pieces',
         'studio_tech_categories','studio_custom_tech_cats','studio_lending_log','studio_speech_replacements','studio_video_links','studio_video_cats_removed','studio_video_teachers','studio_hidden_pieces','studio_hidden_piece_cats',
         'studio_one_off_moves','studio_waiting_list','studio_daily_notes',
-        'studio_term','studio_term_dates','studio_eod','studio_skipped_weeks','studio_schoolyear_bumped','studio_idea_boards','studio_idea_current','studio_extra_lessons','studio_technique_defaults','studio_technique_sets','studio_study_book_bank','studio_method_book_bank','studio_album_bank','studio_rates','studio_billing_paid','studio_invoice_settings','studio_invoice_nos','studio_invoice_extras','studio_invoice_sent','studio_income_log','studio_invoice_thanks','studio_other_income','studio_theme','studio_violaness_sheets','studio_violaness_cats','studio_cal_url','studio_dark_mode_REMOVED'];
+        'studio_term','studio_term_dates','studio_eod','studio_skipped_weeks','studio_schoolyear_bumped','studio_idea_boards','studio_idea_current','studio_my_practice','studio_my_practice_labels','studio_extra_lessons','studio_technique_defaults','studio_technique_sets','studio_study_book_bank','studio_method_book_bank','studio_album_bank','studio_rates','studio_billing_paid','studio_invoice_settings','studio_invoice_nos','studio_invoice_extras','studio_invoice_sent','studio_income_log','studio_invoice_thanks','studio_other_income','studio_theme','studio_violaness_sheets','studio_violaness_cats','studio_cal_url','studio_dark_mode_REMOVED'];
       keys.push('studio_exam_scales', 'studio_piece_cards', 'studio_card_highlights', 'studio_card_pins', 'studio_calendar', 'studio_calendar_notes', 'studio_sessions');
       keys.forEach(k => { if (payload[k] !== undefined && payload[k] !== '') localStorage.setItem(k, payload[k]); });
       try { examScaleLists = JSON.parse(localStorage.getItem('studio_exam_scales') || '[]'); } catch (e) {}
@@ -18613,6 +18752,8 @@ function restoreData(event) {
       videoTeachers = JSON.parse(localStorage.getItem('studio_video_teachers') || '[]');
       ideaBoards      = JSON.parse(localStorage.getItem('studio_idea_boards')      || '[]');
       currentIdeaBoardId = localStorage.getItem('studio_idea_current') || '';
+      try { myPractice = JSON.parse(localStorage.getItem('studio_my_practice') || '{}') || {}; } catch (e) { myPractice = {}; }
+      try { myPracticeLabels = JSON.parse(localStorage.getItem('studio_my_practice_labels') || '[]') || []; } catch (e) { myPracticeLabels = []; }
       lendingLog      = JSON.parse(localStorage.getItem('studio_lending_log')      || '[]');
       speechReplacements = JSON.parse(localStorage.getItem('studio_speech_replacements') || '[]');
       skippedWeeks    = JSON.parse(localStorage.getItem('studio_skipped_weeks')    || '{}');
