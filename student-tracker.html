@@ -880,6 +880,30 @@
   .mp-key { display: inline-flex; align-items: center; gap: 6px; border: 1.5px solid var(--warm); background: #fff; border-radius: 999px; padding: 5px 11px 5px 6px; font-family: 'Special Elite', cursive; font-size: 0.8rem; color: var(--ink); cursor: pointer; }
   .mp-key.on { border-color: var(--ink); background: var(--soft-green2); }
   .mp-sw { width: 16px; height: 16px; border-radius: 4px; border: 1px solid rgba(0,0,0,0.15); display: inline-block; }
+  /* 🧩 Exercise bank and the pupil Exercises tab */
+  .ex-sec-head { display: flex; align-items: center; gap: 6px; margin: 16px 0 8px; border-bottom: 2px solid var(--warm); padding-bottom: 4px; }
+  .ex-sec-head h4 { margin: 0; flex: 1; font-size: 1rem; color: var(--ink); }
+  .ex-mini { background: none; border: 1.5px solid var(--warm); border-radius: 8px; padding: 4px 9px; cursor: pointer; font-family: 'Special Elite', cursive; font-size: 0.78rem; color: var(--ink); }
+  .ex-card { background: #fff; border: 1.5px solid var(--warm); border-left: 5px solid var(--string); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; }
+  .ex-title { font-size: 0.98rem; font-weight: 700; color: var(--ink); }
+  .ex-how { font-size: 0.8rem; color: var(--muted); white-space: pre-line; margin-top: 3px; }
+  .ex-who { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+  .ex-who button { border: none; border-radius: 999px; padding: 3px 9px; font-family: 'Special Elite', cursive; font-size: 0.74rem; cursor: pointer; }
+  .ex-stages { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .ex-stage { border: 1.5px solid var(--warm); background: #fff; border-radius: 999px; padding: 6px 12px; font-family: 'Special Elite', cursive; font-size: 0.82rem; cursor: pointer; color: var(--ink); }
+  .ex-stage.on { color: #fff; border-color: transparent; }
+  .ex-stage small { font-size: 0.68rem; opacity: 0.9; margin-left: 4px; }
+  .ex-pick { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; background: #fff; border: 1.5px solid var(--warm); border-radius: 10px; padding: 9px 12px; margin-bottom: 6px; font-family: 'Special Elite', cursive; font-size: 0.9rem; color: var(--ink); cursor: pointer; }
+  .ex-pick.have { opacity: 0.55; cursor: default; }
+  .idea-sec { margin-top: 16px; }
+  .idea-sec-head { display: flex; align-items: center; gap: 8px; border-bottom: 2px solid var(--warm); padding-bottom: 5px; margin-bottom: 10px; }
+  .idea-sec-head h4 { margin: 0; font-size: 1.05rem; color: var(--ink); flex: 1; }
+  .idea-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+  .idea-tile { border: none; border-radius: 14px; padding: 12px 14px; text-align: left; cursor: pointer; color: #fff; font-family: 'Special Elite', cursive; min-height: 96px; display: flex; flex-direction: column; gap: 4px; box-shadow: var(--shadow); position: relative; }
+  .idea-tile .it-name { font-size: 1rem; font-weight: 700; line-height: 1.25; }
+  .idea-tile .it-meta { font-size: 0.72rem; opacity: 0.9; }
+  .idea-tile .it-peek { font-size: 0.75rem; opacity: 0.85; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .idea-tile.last { outline: 3px solid #e8a33c; outline-offset: 2px; }
   .idea-pin { position: absolute; top: -12px; left: 50%; transform: translateX(-50%); font-size: 1.1rem; pointer-events: none; }
   .idea-grid .idea-note textarea { flex: none; min-height: 80px; overflow: hidden; }
   .idea-grid .idea-note-canvas { height: auto; }
@@ -1174,6 +1198,8 @@ snApplyTheme();
     <button class="lib-tile lib-kind-tile" style="background:var(--advanced);color:#fff" onclick="showLibrarySection('voice')">🎤 Voice text</button>
     <button class="lib-tile lib-kind-tile" style="background:var(--violin);color:#fff" onclick="showLibrarySection('examscales')">🎓 Exam scales <span id="tile-exam-badge" style="font-size:0.82rem"></span></button>
     <button class="lib-tile lib-kind-tile" style="background:#7a4c26;color:#fff" onclick="showLibrarySection('cards')">🗂️ Card drawer <span id="tile-cards-badge" style="font-size:0.82rem"></span></button>
+    <button class="lib-tile lib-kind-tile" style="background:var(--string);color:var(--ink)" onclick="showLibrarySection('exercises')">🧩 Exercise bank <span id="tile-ex-badge" style="font-size:0.82rem"></span></button>
+    <button class="lib-tile lib-kind-tile" style="background:var(--sky);color:var(--ink)" onclick="openIdeaBoard()">💭 Idea boards</button>
   </div>
 
   <!-- LIBRARY PANELS -->
@@ -1302,6 +1328,17 @@ snApplyTheme();
   </section>
 
   <!-- CARD DRAWER: a library card for each concert piece -->
+  <section class="admin-panel" id="lib-panel-exercises" style="display:none">
+    <div class="admin-panel-head"><span>🧩 Exercise bank</span><button class="admin-panel-close" onclick="closeLibrarySections()">✕ Close</button></div>
+    <div style="font-size:0.75rem;color:var(--muted);margin:2px 0 8px">Your mini exercises, in sections. Add them to a pupil from their 🧩 Exercises tab, and you'll see here who's doing each one.</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 10px">
+      <input type="search" id="exb-search" placeholder="🔍 Search exercises…" oninput="renderExerciseBank()" autocomplete="off" style="flex:1;min-width:160px">
+      <button onclick="exbEdit('new','')" style="background:var(--viola);color:#fff;border:none;border-radius:10px;padding:8px 14px;font-family:'Special Elite',cursive;font-size:0.85rem;cursor:pointer">＋ New exercise</button>
+      <button onclick="exbAddSection()" style="background:none;border:1.5px solid var(--viola);color:var(--viola);border-radius:10px;padding:8px 14px;font-family:'Special Elite',cursive;font-size:0.85rem;cursor:pointer">＋ New section</button>
+    </div>
+    <div id="exb-list"></div>
+  </section>
+
   <section class="admin-panel" id="lib-panel-cards" style="display:none">
     <div class="admin-panel-head"><span>🗂️ Card drawer</span><button class="admin-panel-close" onclick="closeLibrarySections()">✕ Close</button></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 10px">
@@ -1646,10 +1683,15 @@ snApplyTheme();
         <button class="idea-btn-sm" onclick="closeIdeaBoard()">Close</button>
       </div>
     </div>
+    <!-- 📚 Catalogue of all boards, in sections -->
+    <div id="idea-catalogue" style="display:none;flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 16px 20px"></div>
+    <div id="idea-board-view" style="display:flex;flex-direction:column;flex:1;min-height:0">
     <div class="idea-board-selector-row">
-      <select id="ideaBoardSelect" class="idea-board-select" onchange="switchIdeaBoard(this.value)"></select>
+      <button class="idea-btn-sm dark" onclick="showIdeaCatalogue()">‹ All boards</button>
+      <strong id="ideaBoardTitle" style="font-size:1rem;color:var(--ink)"></strong>
+      <select id="ideaBoardSection" class="idea-board-select" style="max-width:220px;flex:0 1 auto" onchange="setIdeaBoardSection(currentIdeaBoardId, this.value)" title="Section"></select>
+      <select id="ideaBoardSelect" style="display:none" onchange="switchIdeaBoard(this.value)"></select>
       <button class="idea-btn-sm" onclick="renameCurrentIdeaBoard()">✏️ Rename</button>
-      <button class="idea-btn-sm dark" onclick="promptNewIdeaBoard()">+ New board</button>
       <button class="idea-btn-sm" onclick="deleteCurrentIdeaBoard()">✕ Delete this board</button>
     </div>
     <div class="idea-header-btns" style="padding:0 16px 10px">
@@ -1659,6 +1701,7 @@ snApplyTheme();
     <p style="padding:0 16px;font-size:0.75rem;color:var(--muted);margin:0 0 6px">Newest ideas go at the top. Tap the dot to change a note's colour.</p>
     <div class="idea-canvas-wrap" id="ideaCanvasWrap">
       <div class="idea-canvas idea-grid" id="ideaCanvas"></div>
+    </div>
     </div>
   </div>
 </div>
@@ -4354,6 +4397,7 @@ function renderDetail(s, preserveTab = false) {
       <button class="moment-tab active" onclick="switchMoment(this,'panel-before')">Before</button>
       <button class="moment-tab" onclick="switchMoment(this,'panel-after')">After</button>
       <button class="moment-tab" onclick="switchMoment(this,'panel-scales')">Repertoire</button>
+      <button class="moment-tab" onclick="switchMoment(this,'panel-exercises')">Exercises</button>
       <button class="moment-tab" onclick="switchMoment(this,'panel-history')">History</button>
     </div>
 
@@ -4696,6 +4740,11 @@ function renderDetail(s, preserveTab = false) {
       </section>
 
       </div><!-- /technique-panels -->
+    </div>
+
+    <!-- 🧩 EXERCISES: mini exercises from the Exercise bank, with stages -->
+    <div class="moment-panel" id="panel-exercises">
+      <div id="pex-${s.id}">${pupilExercisesHTML(s)}</div>
     </div>
 
     <!-- CONTACTS -->
@@ -12574,6 +12623,7 @@ function showLibrarySection(name) {
   if (name === 'techsets') renderTechSets();
   if (name === 'examscales') renderExamListManager();
   if (name === 'cards') renderCardDrawer();
+  if (name === 'exercises') renderExerciseBank();
   const panel = document.getElementById('lib-panel-' + name);
   if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
@@ -13488,6 +13538,240 @@ function saveQuickCapture() {
 }
 
 // ── END OF DAY CHECKLIST ──────────────────────────────────────────────────
+// ── 🧩 EXERCISE BANK: your mini exercises, in sections, linked to pupils ──
+// studio_exercises = { sections: [{id, name}], items: [{id, title, how, section}] }
+// Each pupil: s.exercises = [{ eid, stage: 1|2|3, dates: {1: 'YYYY-MM-DD', ...}, note }]
+let exerciseBank = null;
+function loadExerciseBank() {
+  try { exerciseBank = JSON.parse(localStorage.getItem('studio_exercises') || 'null'); } catch (e) { exerciseBank = null; }
+  if (!exerciseBank || !Array.isArray(exerciseBank.sections)) {
+    exerciseBank = { sections: [
+      { id: 'exs1', name: 'Bow hold & bowing' },
+      { id: 'exs2', name: 'Left hand & vibrato' },
+      { id: 'exs3', name: 'Posture & set-up' }
+    ], items: [] };
+  }
+  if (!Array.isArray(exerciseBank.items)) exerciseBank.items = [];
+}
+loadExerciseBank();
+function saveExerciseBank() { localStorage.setItem('studio_exercises', JSON.stringify(exerciseBank)); }
+const EX_STAGES = [
+  { n: 1, icon: '🌱', label: 'Introduced', col: 'var(--sky)' },
+  { n: 2, icon: '🔄', label: 'Working on', col: 'var(--violin)' },
+  { n: 3, icon: '✓', label: 'Got it', col: 'var(--viola)' }
+];
+function exStage(n) { return EX_STAGES.find(function(x){ return x.n === n; }) || EX_STAGES[0]; }
+function exItem(id) { return exerciseBank.items.find(function(x){ return x.id === id; }); }
+function exTodayKey() { const d = effectiveNow(); d.setHours(0, 0, 0, 0); return scalYmd(d); }
+function exShortDate(k) { if (!k) return ''; const d = scalFromYmd(k); return isNaN(d) ? '' : d.getDate() + ' ' + d.toLocaleDateString('en-GB', { month: 'short' }); }
+let exbEditing = null; // { id: 'new' | item id, section }
+let exbSearch = '';
+
+// --- Library: the bank ---
+function renderExerciseBank() {
+  const box = document.getElementById('exb-list'); if (!box) return;
+  const qEl = document.getElementById('exb-search');
+  const q = (qEl ? qEl.value : '').trim().toLowerCase();
+  const badge = document.getElementById('tile-ex-badge'); if (badge) badge.textContent = exerciseBank.items.length ? '(' + exerciseBank.items.length + ')' : '';
+  const who = {};
+  (students || []).forEach(function(s) { if (s.retired) return; (s.exercises || []).forEach(function(e) { (who[e.eid] = who[e.eid] || []).push({ s: s, e: e }); }); });
+  const secs = exerciseBank.sections.concat([{ id: '', name: 'Not in a section' }]);
+  let html = '';
+  secs.forEach(function(sec, si) {
+    const items = exerciseBank.items.filter(function(it) {
+      const inSec = sec.id ? it.section === sec.id : !exerciseBank.sections.some(function(x){ return x.id === it.section; });
+      return inSec && (!q || (it.title + ' ' + (it.how || '')).toLowerCase().indexOf(q) >= 0);
+    });
+    if (!sec.id && !items.length && !(exbEditing && exbEditing.section === '' )) return;
+    if (q && !items.length) return;
+    html += '<div class="ex-sec-head"><h4>📂 ' + esc(sec.name) + ' <span style="font-size:0.75rem;color:var(--muted);font-weight:400">' + items.length + '</span></h4>'
+      + (sec.id ? (si > 0 ? '<button class="ex-mini" onclick="exbMoveSection(' + si + ',-1)" title="Move up">▲</button>' : '')
+        + (si < exerciseBank.sections.length - 1 ? '<button class="ex-mini" onclick="exbMoveSection(' + si + ',1)" title="Move down">▼</button>' : '')
+        + '<button class="ex-mini" onclick="exbRenameSection(\'' + sec.id + '\')">✏️</button>'
+        + '<button class="ex-mini" onclick="exbRemoveSection(\'' + sec.id + '\')" title="Remove section (exercises are kept)">✕</button>'
+        + '<button class="ex-mini" onclick="exbEdit(\'new\',\'' + sec.id + '\')">＋ Add</button>' : '')
+      + '</div>';
+    if (exbEditing && exbEditing.id === 'new' && exbEditing.section === sec.id) html += exbFormHTML(null, sec.id);
+    items.forEach(function(it) {
+      if (exbEditing && exbEditing.id === it.id) { html += exbFormHTML(it, it.section); return; }
+      const list = who[it.id] || [];
+      html += '<div class="ex-card"><div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1"><div class="ex-title">🧩 ' + esc(it.title) + '</div>'
+        + (it.how ? '<div class="ex-how">' + esc(it.how) + '</div>' : '') + '</div>'
+        + '<button class="ex-mini" onclick="exbEdit(\'' + it.id + '\')">✏️ Edit</button></div>'
+        + (list.length ? '<div class="ex-who">' + list.map(function(w) {
+            const st = exStage(w.e.stage);
+            return '<button style="background:' + st.col + ';color:#fff" onclick="exOpenPupil(\'' + w.s.id + '\')">' + st.icon + ' ' + esc(w.s.name) + '</button>';
+          }).join('') + '</div>' : '<div style="font-size:0.72rem;color:var(--muted);margin-top:4px">No pupils on this yet</div>')
+        + '</div>';
+    });
+    if (sec.id && !items.length && !(exbEditing && exbEditing.id === 'new' && exbEditing.section === sec.id))
+      html += '<div style="font-size:0.8rem;color:var(--muted);font-style:italic">Nothing here yet. Tap ＋ Add.</div>';
+  });
+  box.innerHTML = html || '<div style="color:var(--muted);font-style:italic">No exercises match.</div>';
+  const f = document.getElementById('exb-f-title'); if (f && !f.value) f.focus();
+}
+function exbFormHTML(it, secId) {
+  return '<div class="ex-card" style="border-left-color:#e8a33c;background:var(--soft-green3)">'
+    + '<input id="exb-f-title" placeholder="Name of the exercise" value="' + esc(it ? it.title : '') + '" style="width:100%;box-sizing:border-box;padding:8px 10px;border-radius:8px;border:1.5px solid var(--warm);font-family:\'Special Elite\',cursive;font-size:0.95rem">'
+    + '<textarea id="exb-f-how" placeholder="How it goes (optional)" style="width:100%;box-sizing:border-box;margin-top:6px;min-height:70px;padding:8px 10px;border-radius:8px;border:1.5px solid var(--warm);font-family:\'Special Elite\',cursive;font-size:0.85rem">' + esc(it ? (it.how || '') : '') + '</textarea>'
+    + '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px"><span style="font-size:0.8rem">📂</span><select id="exb-f-sec" style="padding:6px 8px;border-radius:8px;border:1.5px solid var(--warm);font-family:\'Special Elite\',cursive">'
+    + '<option value="">Not in a section</option>' + exerciseBank.sections.map(function(s){ return '<option value="' + s.id + '"' + (s.id === secId ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join('') + '</select>'
+    + '<button class="ex-mini" style="background:var(--viola);color:#fff;border-color:var(--viola)" onclick="exbSave()">✓ Save</button>'
+    + '<button class="ex-mini" onclick="exbEditing=null;renderExerciseBank()">Cancel</button>'
+    + (it ? '<button class="ex-mini" style="margin-left:auto;color:#b03a2e" onclick="exbDelete(\'' + it.id + '\')">🗑 Delete</button>' : '')
+    + '</div></div>';
+}
+function exbEdit(id, secId) {
+  const it = id === 'new' ? null : exItem(id);
+  exbEditing = { id: id, section: it ? it.section : (secId || '') };
+  renderExerciseBank();
+}
+function exbSave() {
+  const title = (document.getElementById('exb-f-title').value || '').trim();
+  if (!title) { document.getElementById('exb-f-title').focus(); return; }
+  const how = (document.getElementById('exb-f-how').value || '').trim();
+  const section = document.getElementById('exb-f-sec').value;
+  if (exbEditing.id === 'new') exerciseBank.items.push({ id: 'ex' + Date.now() + Math.floor(Math.random() * 1000), title: title, how: how, section: section });
+  else { const it = exItem(exbEditing.id); if (it) { it.title = title; it.how = how; it.section = section; } }
+  exbEditing = null;
+  saveExerciseBank(); renderExerciseBank();
+}
+function exbDelete(id) {
+  const it = exItem(id); if (!it) return;
+  const users = (students || []).filter(function(s){ return (s.exercises || []).some(function(e){ return e.eid === id; }); });
+  if (!confirm('Delete "' + it.title + '" from the bank?' + (users.length ? ' It will also come off ' + users.length + ' pupil' + (users.length === 1 ? '' : 's') + '.' : ''))) return;
+  exerciseBank.items = exerciseBank.items.filter(function(x){ return x.id !== id; });
+  users.forEach(function(s){ s.exercises = s.exercises.filter(function(e){ return e.eid !== id; }); });
+  exbEditing = null;
+  saveExerciseBank(); if (users.length) save(); renderExerciseBank();
+}
+function exbAddSection() {
+  const name = prompt('Name the new section:', ''); if (name === null || !name.trim()) return;
+  exerciseBank.sections.push({ id: 'exs' + Date.now(), name: name.trim() });
+  saveExerciseBank(); renderExerciseBank();
+}
+function exbRenameSection(id) {
+  const sec = exerciseBank.sections.find(function(x){ return x.id === id; }); if (!sec) return;
+  const name = prompt('Rename this section:', sec.name); if (name === null || !name.trim()) return;
+  sec.name = name.trim(); saveExerciseBank(); renderExerciseBank();
+}
+function exbRemoveSection(id) {
+  const sec = exerciseBank.sections.find(function(x){ return x.id === id; }); if (!sec) return;
+  if (!confirm('Remove the section "' + sec.name + '"? Its exercises are kept, under "Not in a section".')) return;
+  exerciseBank.sections = exerciseBank.sections.filter(function(x){ return x.id !== id; });
+  exerciseBank.items.forEach(function(it){ if (it.section === id) it.section = ''; });
+  saveExerciseBank(); renderExerciseBank();
+}
+function exbMoveSection(i, dir) {
+  const a = exerciseBank.sections, j = i + dir; if (j < 0 || j >= a.length) return;
+  const tmp = a[i]; a[i] = a[j]; a[j] = tmp; saveExerciseBank(); renderExerciseBank();
+}
+function exOpenPupil(id) {
+  openStudentFrom(id, 'library');
+  setTimeout(function() {
+    const tab = document.querySelector('.moment-tab[onclick*="panel-exercises"]');
+    if (tab) switchMoment(tab, 'panel-exercises');
+  }, 60);
+}
+
+// --- Pupil page: their exercises ---
+let pexPicking = {};
+function pupilExercisesHTML(s) {
+  const mine = (s.exercises || []).filter(function(e){ return exItem(e.eid); });
+  let html = '<div class="section-card"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">'
+    + '<div class="section-label" style="font-size:1rem;color:var(--ink);margin:0;flex:1">🧩 Exercises</div>'
+    + '<button class="ex-mini" style="background:var(--viola);color:#fff;border-color:var(--viola);padding:7px 12px" onclick="pexTogglePick(\'' + s.id + '\')">' + (pexPicking[s.id] ? 'Done adding' : '＋ Add exercise') + '</button></div>';
+  if (pexPicking[s.id]) html += pexPickerHTML(s);
+  if (!mine.length) {
+    html += '<div style="font-size:0.85rem;color:var(--muted);font-style:italic;margin-top:10px">None yet. Tap ＋ Add exercise to pick from your Exercise bank.</div>';
+  } else {
+    EX_STAGES.forEach(function(st) {
+      const group = mine.filter(function(e){ return (e.stage || 1) === st.n; });
+      if (!group.length) return;
+      html += '<div style="margin-top:12px;font-size:0.82rem;font-weight:700;color:var(--ink)">' + st.icon + ' ' + st.label + ' <span style="color:var(--muted);font-weight:400">' + group.length + '</span></div>';
+      group.forEach(function(e) {
+        const it = exItem(e.eid);
+        html += '<div class="ex-card" style="border-left-color:' + st.col + '">'
+          + '<div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1"><div class="ex-title">' + esc(it.title) + '</div>'
+          + (it.how ? '<details><summary style="font-size:0.72rem;color:var(--muted);cursor:pointer">How it goes</summary><div class="ex-how">' + esc(it.how) + '</div></details>' : '') + '</div>'
+          + '<button class="ex-mini" title="Take off this pupil" onclick="pexRemove(\'' + s.id + '\',\'' + e.eid + '\')">✕</button></div>'
+          + '<div class="ex-stages">' + EX_STAGES.map(function(x) {
+              const on = (e.stage || 1) === x.n, d = e.dates && e.dates[x.n];
+              return '<button class="ex-stage' + (on ? ' on' : '') + '" style="' + (on ? 'background:' + x.col : '') + '" onclick="pexSetStage(\'' + s.id + '\',\'' + e.eid + '\',' + x.n + ')">' + x.icon + ' ' + x.label + (d ? '<small>' + exShortDate(d) + '</small>' : '') + '</button>';
+            }).join('') + '</div>'
+          + '<textarea class="ex-note" placeholder="Note for this pupil (optional)" onchange="pexNote(\'' + s.id + '\',\'' + e.eid + '\',this.value)" oninput="autoGrow(this)" style="width:100%;box-sizing:border-box;margin-top:8px;min-height:38px;padding:6px 9px;border-radius:8px;border:1.5px solid var(--warm);font-family:\'Special Elite\',cursive;font-size:0.82rem">' + esc(e.note || '') + '</textarea>'
+          + '</div>';
+      });
+    });
+  }
+  return html + '</div>';
+}
+function pexPickerHTML(s) {
+  const have = {}; (s.exercises || []).forEach(function(e){ have[e.eid] = 1; });
+  const secs = exerciseBank.sections.concat([{ id: '', name: 'Not in a section' }]);
+  let html = '<div style="margin-top:10px;background:var(--soft-green3);border:1.5px dashed var(--string);border-radius:12px;padding:10px 12px">'
+    + '<div style="font-size:0.78rem;color:var(--muted);margin-bottom:6px">Tap an exercise to add it as 🌱 Introduced today.</div>';
+  let any = false;
+  secs.forEach(function(sec) {
+    const items = exerciseBank.items.filter(function(it){ return sec.id ? it.section === sec.id : !exerciseBank.sections.some(function(x){ return x.id === it.section; }); });
+    if (!items.length) return; any = true;
+    html += '<div style="font-size:0.82rem;font-weight:700;color:var(--ink);margin:8px 0 5px">📂 ' + esc(sec.name) + '</div>'
+      + items.map(function(it) {
+          return have[it.id] ? '<div class="ex-pick have">✓ ' + esc(it.title) + ' <span style="margin-left:auto;font-size:0.72rem">already added</span></div>'
+            : '<button class="ex-pick" onclick="pexAdd(\'' + s.id + '\',\'' + it.id + '\')">＋ ' + esc(it.title) + '</button>';
+        }).join('');
+  });
+  if (!any) html += '<div style="font-size:0.85rem;color:var(--muted);font-style:italic">Your Exercise bank is empty.</div>';
+  html += '<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"><input id="pex-new-' + s.id + '" placeholder="Or type a new exercise…" style="flex:1;min-width:160px;padding:7px 9px;border-radius:8px;border:1.5px solid var(--warm);font-family:\'Special Elite\',cursive;font-size:0.85rem">'
+    + '<select id="pex-new-sec-' + s.id + '" style="padding:6px 8px;border-radius:8px;border:1.5px solid var(--warm);font-family:\'Special Elite\',cursive"><option value="">No section</option>'
+    + exerciseBank.sections.map(function(x){ return '<option value="' + x.id + '">' + esc(x.name) + '</option>'; }).join('') + '</select>'
+    + '<button class="ex-mini" style="background:var(--viola);color:#fff;border-color:var(--viola)" onclick="pexAddNew(\'' + s.id + '\')">＋ Add to bank and pupil</button></div>'
+    + '</div>';
+  return html;
+}
+function renderPupilExercises(sid) {
+  const s = getStudent(sid), box = document.getElementById('pex-' + sid);
+  if (s && box) { box.innerHTML = pupilExercisesHTML(s); box.querySelectorAll('textarea.ex-note').forEach(function(t){ autoGrow(t); }); }
+}
+function pexTogglePick(sid) { pexPicking[sid] = !pexPicking[sid]; renderPupilExercises(sid); }
+function pexAdd(sid, eid) {
+  const s = getStudent(sid); if (!s) return;
+  s.exercises = s.exercises || [];
+  if (!s.exercises.some(function(e){ return e.eid === eid; })) {
+    const d = {}; d[1] = exTodayKey();
+    s.exercises.push({ eid: eid, stage: 1, dates: d, note: '' });
+    save();
+  }
+  renderPupilExercises(sid);
+}
+function pexAddNew(sid) {
+  const inp = document.getElementById('pex-new-' + sid), title = inp ? inp.value.trim() : '';
+  if (!title) { if (inp) inp.focus(); return; }
+  const sec = document.getElementById('pex-new-sec-' + sid);
+  const it = { id: 'ex' + Date.now() + Math.floor(Math.random() * 1000), title: title, how: '', section: sec ? sec.value : '' };
+  exerciseBank.items.push(it); saveExerciseBank();
+  pexAdd(sid, it.id);
+}
+function pexSetStage(sid, eid, n) {
+  const s = getStudent(sid); if (!s) return;
+  const e = (s.exercises || []).find(function(x){ return x.eid === eid; }); if (!e) return;
+  e.stage = n; e.dates = e.dates || {};
+  if (!e.dates[n]) e.dates[n] = exTodayKey();
+  save(); renderPupilExercises(sid);
+}
+function pexNote(sid, eid, val) {
+  const s = getStudent(sid); if (!s) return;
+  const e = (s.exercises || []).find(function(x){ return x.eid === eid; }); if (!e) return;
+  e.note = val.trim(); save();
+}
+function pexRemove(sid, eid) {
+  const s = getStudent(sid); if (!s) return;
+  const e = (s.exercises || []).find(function(x){ return x.eid === eid; }), it = exItem(eid);
+  if (!confirm('Take "' + (it ? it.title : 'this exercise') + '" off ' + s.name + '\'s list?')) return;
+  s.exercises = s.exercises.filter(function(x){ return x.eid !== eid; });
+  save(); renderPupilExercises(sid);
+}
+
 // ── 🎻 MY PRACTICE: a year in little boxes ───────────────────────────────
 // One box per day (months down the side, days 1 to 31 across). Pick a day
 // (today is picked to start with), then tap a colour. Colours follow the theme.
@@ -13683,6 +13967,111 @@ function renderIdeaBoardSelector() {
     if (board.id === currentIdeaBoardId) opt.selected = true;
     select.appendChild(opt);
   });
+  const b = getCurrentIdeaBoard();
+  const title = document.getElementById('ideaBoardTitle');
+  if (title && b) title.textContent = '💭 ' + (b.name || 'Board');
+  const sec = document.getElementById('ideaBoardSection');
+  if (sec && b) {
+    sec.innerHTML = '<option value="">📂 No section</option>'
+      + ideaSections.map(function(s){ return '<option value="' + esc(s) + '"' + (b.section === s ? ' selected' : '') + '>📂 ' + esc(s) + '</option>'; }).join('')
+      + '<option value="__new">+ New section…</option>';
+    if (!b.section) sec.value = '';
+  }
+}
+
+// ── 📚 IDEA BOARD CATALOGUE: every board as a tile, grouped into sections ──
+// Sections are your own names (studio_idea_sections); each board has b.section.
+let ideaSections = [];
+try { ideaSections = JSON.parse(localStorage.getItem('studio_idea_sections') || '[]') || []; } catch (e) { ideaSections = []; }
+function saveIdeaSections() { localStorage.setItem('studio_idea_sections', JSON.stringify(ideaSections)); }
+const IDEA_TILE_COLS = ['var(--viola)', 'var(--violin)', 'var(--deep)', 'var(--advanced)', 'color-mix(in srgb, var(--viola) 55%, var(--ink))'];
+function showIdeaCatalogue() {
+  document.getElementById('idea-board-view').style.display = 'none';
+  document.getElementById('idea-catalogue').style.display = 'block';
+  renderIdeaCatalogue();
+}
+function showIdeaBoardView(id) {
+  if (id) { currentIdeaBoardId = id; saveIdeaBoards(); }
+  document.getElementById('idea-catalogue').style.display = 'none';
+  document.getElementById('idea-board-view').style.display = 'flex';
+  renderIdeaBoardSelector();
+  requestAnimationFrame(function() { renderIdeaBoard(); });
+}
+function ideaBoardTile(b, i) {
+  const notes = (b.notes || []);
+  const words = notes.map(function(n){ return String(n.text || '').trim(); }).filter(Boolean);
+  const d = new Date(b.createdOn + 'T00:00:00');
+  return '<button class="idea-tile' + (b.id === currentIdeaBoardId ? ' last' : '') + '" style="background:' + IDEA_TILE_COLS[i % IDEA_TILE_COLS.length] + '" onclick="showIdeaBoardView(\'' + b.id + '\')">'
+    + '<span class="it-name">💭 ' + esc(b.name || 'Board') + '</span>'
+    + '<span class="it-meta">' + notes.length + ' idea' + (notes.length === 1 ? '' : 's') + (isNaN(d) ? '' : ' · ' + ideaFmtShort(d) + ' ' + d.getFullYear()) + (b.id === currentIdeaBoardId ? ' · last opened' : '') + '</span>'
+    + (words.length ? '<span class="it-peek">' + esc(words[0].split('\n')[0]) + '</span>' : '')
+    + '</button>';
+}
+function renderIdeaCatalogue() {
+  ensureIdeaBoard();
+  const box = document.getElementById('idea-catalogue'); if (!box) return;
+  // Tidy: any section a board points at that isn't in the list gets added
+  ideaBoards.forEach(function(b){ if (b.section && ideaSections.indexOf(b.section) < 0) ideaSections.push(b.section); });
+  const groups = ideaSections.map(function(s){ return { name: s, boards: ideaBoards.filter(function(b){ return b.section === s; }) }; });
+  const loose = ideaBoards.filter(function(b){ return !b.section || ideaSections.indexOf(b.section) < 0; });
+  let n = 0;
+  let html = '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:4px 0 2px">'
+    + '<button class="idea-btn-sm dark" onclick="promptNewIdeaBoard()">+ New board</button>'
+    + '<button class="idea-btn-sm" onclick="addIdeaSection()">+ New section</button>'
+    + '<span style="font-size:0.75rem;color:var(--muted)">Tap a board to open it. Change a board\'s section from inside the board.</span></div>';
+  groups.forEach(function(g, gi) {
+    html += '<div class="idea-sec"><div class="idea-sec-head"><h4>📂 ' + esc(g.name) + ' <span style="font-size:0.75rem;color:var(--muted);font-weight:400">' + g.boards.length + '</span></h4>'
+      + (gi > 0 ? '<button class="idea-btn-sm" onclick="moveIdeaSection(' + gi + ',-1)" title="Move up">▲</button>' : '')
+      + (gi < groups.length - 1 ? '<button class="idea-btn-sm" onclick="moveIdeaSection(' + gi + ',1)" title="Move down">▼</button>' : '')
+      + '<button class="idea-btn-sm" onclick="renameIdeaSection(' + gi + ')">✏️</button>'
+      + '<button class="idea-btn-sm" onclick="removeIdeaSection(' + gi + ')" title="Remove section (boards are kept)">✕</button></div>'
+      + (g.boards.length ? '<div class="idea-tiles">' + g.boards.map(function(b){ return ideaBoardTile(b, n++); }).join('') + '</div>'
+          : '<div style="font-size:0.8rem;color:var(--muted);font-style:italic">No boards here yet. Open a board and pick this section.</div>')
+      + '</div>';
+  });
+  if (loose.length) {
+    html += '<div class="idea-sec"><div class="idea-sec-head"><h4>' + (groups.length ? '🗂 Not in a section' : '🗂 All boards') + ' <span style="font-size:0.75rem;color:var(--muted);font-weight:400">' + loose.length + '</span></h4></div>'
+      + '<div class="idea-tiles">' + loose.map(function(b){ return ideaBoardTile(b, n++); }).join('') + '</div></div>';
+  }
+  box.innerHTML = html;
+}
+function addIdeaSection() {
+  const name = window.prompt('Name the new section:', '');
+  if (name === null) return;
+  const s = name.trim(); if (!s) return;
+  if (ideaSections.indexOf(s) < 0) ideaSections.push(s);
+  saveIdeaSections(); renderIdeaCatalogue();
+}
+function renameIdeaSection(i) {
+  const old = ideaSections[i]; if (old === undefined) return;
+  const name = window.prompt('Rename this section:', old);
+  if (name === null) return;
+  const s = name.trim(); if (!s || s === old) return;
+  ideaSections[i] = s;
+  ideaBoards.forEach(function(b){ if (b.section === old) b.section = s; });
+  saveIdeaSections(); saveIdeaBoards(); renderIdeaCatalogue();
+}
+function removeIdeaSection(i) {
+  const old = ideaSections[i]; if (old === undefined) return;
+  if (!window.confirm('Remove the section "' + old + '"? Its boards are kept, they just won\'t be in a section.')) return;
+  ideaSections.splice(i, 1);
+  ideaBoards.forEach(function(b){ if (b.section === old) delete b.section; });
+  saveIdeaSections(); saveIdeaBoards(); renderIdeaCatalogue();
+}
+function moveIdeaSection(i, dir) {
+  const j = i + dir; if (j < 0 || j >= ideaSections.length) return;
+  const tmp = ideaSections[i]; ideaSections[i] = ideaSections[j]; ideaSections[j] = tmp;
+  saveIdeaSections(); renderIdeaCatalogue();
+}
+function setIdeaBoardSection(id, val) {
+  const b = ideaBoards.find(function(x){ return x.id === id; }); if (!b) return;
+  if (val === '__new') {
+    const name = window.prompt('Name the new section:', '');
+    const s = name ? name.trim() : '';
+    if (s) { if (ideaSections.indexOf(s) < 0) ideaSections.push(s); saveIdeaSections(); b.section = s; }
+  } else if (val) b.section = val; else delete b.section;
+  saveIdeaBoards();
+  renderIdeaBoardSelector();
 }
 
 function switchIdeaBoard(id) {
@@ -13701,11 +14090,13 @@ function promptNewIdeaBoard() {
     createdOn: ideaToISO(new Date()),
     notes: []
   };
+  const catOpen = document.getElementById('idea-catalogue').style.display === 'block';
+  const cur = ideaBoards.find(function(b){ return b.id === currentIdeaBoardId; });
+  if (!catOpen && cur && cur.section) board.section = cur.section;
   ideaBoards.push(board);
   currentIdeaBoardId = board.id;
   saveIdeaBoards();
-  renderIdeaBoardSelector();
-  renderIdeaBoard();
+  showIdeaBoardView(board.id);
 }
 
 function renameCurrentIdeaBoard() {
@@ -13731,15 +14122,13 @@ function deleteCurrentIdeaBoard() {
   ideaBoards = ideaBoards.filter(function(b){ return b.id !== board.id; });
   currentIdeaBoardId = ideaBoards[0].id;
   saveIdeaBoards();
-  renderIdeaBoardSelector();
-  renderIdeaBoard();
+  showIdeaCatalogue();
 }
 
-function openIdeaBoard() {
+// Opens on the catalogue of all boards (pass a board id to go straight to it)
+function openIdeaBoard(id) {
   document.getElementById('ideaOverlay').style.display = 'flex';
-  renderIdeaBoardSelector();
-  // Wait a frame so the board has real dimensions before notes are clamped
-  requestAnimationFrame(function() { renderIdeaBoard(); });
+  if (id) showIdeaBoardView(id); else showIdeaCatalogue();
 }
 
 // Rotating the iPad changes the board size, so re-render (which re-clamps)
@@ -18666,6 +19055,8 @@ function backupData() {
     studio_idea_boards:   localStorage.getItem('studio_idea_boards')   || '[]',
     studio_idea_current:  localStorage.getItem('studio_idea_current')  || '',
     studio_my_practice:   localStorage.getItem('studio_my_practice')   || '{}',
+    studio_idea_sections: localStorage.getItem('studio_idea_sections') || '[]',
+    studio_exercises:     localStorage.getItem('studio_exercises')     || 'null',
     studio_my_practice_labels: localStorage.getItem('studio_my_practice_labels') || '[]',
     studio_extra_lessons: localStorage.getItem('studio_extra_lessons') || '{}',
     studio_technique_defaults: localStorage.getItem('studio_technique_defaults') || '[]',
@@ -18723,7 +19114,7 @@ function restoreData(event) {
       const keys = ['studio_students','studio_custom_chips','studio_deleted_builtins','studio_custom_pieces',
         'studio_tech_categories','studio_custom_tech_cats','studio_lending_log','studio_speech_replacements','studio_video_links','studio_video_cats_removed','studio_video_teachers','studio_hidden_pieces','studio_hidden_piece_cats',
         'studio_one_off_moves','studio_waiting_list','studio_daily_notes',
-        'studio_term','studio_term_dates','studio_eod','studio_skipped_weeks','studio_schoolyear_bumped','studio_idea_boards','studio_idea_current','studio_my_practice','studio_my_practice_labels','studio_extra_lessons','studio_technique_defaults','studio_technique_sets','studio_study_book_bank','studio_method_book_bank','studio_album_bank','studio_rates','studio_billing_paid','studio_invoice_settings','studio_invoice_nos','studio_invoice_extras','studio_invoice_sent','studio_income_log','studio_invoice_thanks','studio_other_income','studio_theme','studio_violaness_sheets','studio_violaness_cats','studio_cal_url','studio_dark_mode_REMOVED'];
+        'studio_term','studio_term_dates','studio_eod','studio_skipped_weeks','studio_schoolyear_bumped','studio_idea_boards','studio_idea_current','studio_idea_sections','studio_exercises','studio_my_practice','studio_my_practice_labels','studio_extra_lessons','studio_technique_defaults','studio_technique_sets','studio_study_book_bank','studio_method_book_bank','studio_album_bank','studio_rates','studio_billing_paid','studio_invoice_settings','studio_invoice_nos','studio_invoice_extras','studio_invoice_sent','studio_income_log','studio_invoice_thanks','studio_other_income','studio_theme','studio_violaness_sheets','studio_violaness_cats','studio_cal_url','studio_dark_mode_REMOVED'];
       keys.push('studio_exam_scales', 'studio_piece_cards', 'studio_card_highlights', 'studio_card_pins', 'studio_calendar', 'studio_calendar_notes', 'studio_sessions');
       keys.forEach(k => { if (payload[k] !== undefined && payload[k] !== '') localStorage.setItem(k, payload[k]); });
       try { examScaleLists = JSON.parse(localStorage.getItem('studio_exam_scales') || '[]'); } catch (e) {}
@@ -18752,6 +19143,8 @@ function restoreData(event) {
       videoTeachers = JSON.parse(localStorage.getItem('studio_video_teachers') || '[]');
       ideaBoards      = JSON.parse(localStorage.getItem('studio_idea_boards')      || '[]');
       currentIdeaBoardId = localStorage.getItem('studio_idea_current') || '';
+      loadExerciseBank();
+      try { ideaSections = JSON.parse(localStorage.getItem('studio_idea_sections') || '[]') || []; } catch (e) { ideaSections = []; }
       try { myPractice = JSON.parse(localStorage.getItem('studio_my_practice') || '{}') || {}; } catch (e) { myPractice = {}; }
       try { myPracticeLabels = JSON.parse(localStorage.getItem('studio_my_practice_labels') || '[]') || []; } catch (e) { myPracticeLabels = []; }
       lendingLog      = JSON.parse(localStorage.getItem('studio_lending_log')      || '[]');
