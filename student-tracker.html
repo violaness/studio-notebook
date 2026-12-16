@@ -2651,17 +2651,6 @@ snApplyTheme();
   </div>
 </div>
 
-<!-- QUICK CAPTURE MODAL -->
-<div class="modal-overlay" id="quick-capture-modal">
-  <div class="modal">
-    <h2>Quick note</h2>
-    <textarea id="quick-capture-text" rows="5" placeholder="Jot anything down…" style="width:100%;font-family:'Special Elite',cursive;font-size:1rem;line-height:1.65;padding:10px;border:1.5px solid var(--warm);border-radius:8px;background:var(--paper);color:var(--ink);resize:none"></textarea>
-    <div class="modal-actions" style="margin-top:12px">
-      <button class="btn-ghost" onclick="closeQuickCapture()">Cancel</button>
-      <button class="btn-primary" onclick="saveQuickCapture()">Save to today's notes</button>
-    </div>
-  </div>
-</div>
 
 <!-- END OF DAY CHECKLIST MODAL -->
 <div class="modal-overlay" id="eod-modal">
@@ -2706,27 +2695,11 @@ snApplyTheme();
 </div>
 
 <!-- QUICK CAPTURE + EOD FLOATING BUTTONS -->
-<!-- PENCIL KEYBOARD TOOLBAR -->
-<div id="pencil-kb" style="position:fixed;bottom:360px;right:10px;z-index:148;display:flex;flex-direction:column;gap:6px">
-  <button onpointerdown="event.preventDefault();pencilKey('Undo')" title="Undo"
-    style="background:var(--violin);color:#fff;border:none;border-radius:10px;width:52px;height:44px;font-size:0.75rem;font-family:'Special Elite',cursive;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,0.2);line-height:1.2">↩<br>Undo</button>
-  <button onpointerdown="event.preventDefault();pencilKey('Redo')" title="Redo"
-    style="background:var(--violin);color:#fff;border:none;border-radius:10px;width:52px;height:44px;font-size:0.75rem;font-family:'Special Elite',cursive;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,0.2);line-height:1.2">↪<br>Redo</button>
-  <button onpointerdown="event.preventDefault();pencilKey('Capitalise')" title="Capitalise selection"
-    style="background:var(--violin);color:#fff;border:none;border-radius:10px;width:52px;height:44px;font-size:0.75rem;font-family:'Special Elite',cursive;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,0.2);line-height:1.2">⇧<br>Cap</button>
-  <button onpointerdown="event.preventDefault();pencilKey('Backspace')" title="Backspace"
-    style="background:var(--violin);color:#fff;border:none;border-radius:10px;width:52px;height:44px;font-size:0.75rem;font-family:'Special Elite',cursive;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,0.2);line-height:1.2">⌫<br>Delete</button>
-  <button onpointerdown="event.preventDefault();pencilKey('Space')" title="Space"
-    style="background:var(--violin);color:#fff;border:none;border-radius:10px;width:52px;height:44px;font-size:0.75rem;font-family:'Special Elite',cursive;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,0.2);line-height:1.2">⎵<br>Space</button>
-  <button onpointerdown="event.preventDefault();pencilKey('Return')" title="Return"
-    style="background:var(--violin);color:#fff;border:none;border-radius:10px;width:52px;height:44px;font-size:0.75rem;font-family:'Special Elite',cursive;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,0.2);line-height:1.2">↵<br>Return</button>
-</div>
+<!-- (Pencil keyboard toolbar taken out) -->
 
 <div style="position:fixed;bottom:80px;right:16px;z-index:148;display:flex;flex-direction:column;gap:8px" id="floating-btns">
-  <button onclick="openQuickCapture()" title="Quick note" style="background:var(--violin);color:#fff;border:none;border-radius:999px;width:48px;height:48px;font-size:1.2rem;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,0.15)">✏️</button>
   <button onclick="openEodModal()" title="End of day checklist" style="background:var(--string);color:#fff;border:none;border-radius:999px;width:48px;height:48px;font-size:1.2rem;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,0.15)">☑️</button>
-  <button onclick="openCalcModal()" title="Calculator" style="background:var(--violin);color:#fff;border:none;border-radius:999px;width:48px;height:48px;font-size:1.2rem;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,0.15)">🧮</button>
-  <button onclick="openSpellModal()" title="Check spelling" style="background:var(--string);color:#fff;border:none;border-radius:999px;width:48px;height:48px;font-size:1.2rem;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,0.15)">🔤</button>
+  <button onclick="openSpellModal()" title="Check spelling" style="background:var(--violin);color:#fff;border:none;border-radius:999px;width:48px;height:48px;font-size:1.2rem;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,0.15)">🔤</button>
 </div>
 
 <!-- SPELL CHECK MODAL -->
@@ -13518,24 +13491,7 @@ function updateFloatingTimer() {
   document.getElementById('ft-bar').style.background = col;
 }
 
-// ── QUICK CAPTURE ─────────────────────────────────────────────────────────
-function openQuickCapture() {
-  document.getElementById('quick-capture-text').value = '';
-  document.getElementById('quick-capture-modal').classList.add('open');
-}
-function closeQuickCapture() {
-  document.getElementById('quick-capture-modal').classList.remove('open');
-}
-function saveQuickCapture() {
-  const text = document.getElementById('quick-capture-text').value.trim();
-  if (!text) return;
-  const today = new Date().toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
-  const allNotes = JSON.parse(localStorage.getItem('studio_daily_notes') || '{}');
-  const existing = allNotes[today] || '';
-  allNotes[today] = existing ? existing + '\n' + text : text;
-  localStorage.setItem('studio_daily_notes', JSON.stringify(allNotes));
-  closeQuickCapture();
-}
+// (Quick note was taken out. Older notes it saved stay in studio_daily_notes and still turn up in 🔍 Search.)
 
 // ── END OF DAY CHECKLIST ──────────────────────────────────────────────────
 // ── 🧩 EXERCISE BANK: your mini exercises, in sections, linked to pupils ──
