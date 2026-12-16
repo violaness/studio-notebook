@@ -13699,6 +13699,9 @@ function pupilExercisesHTML(s) {
               const on = (e.stage || 1) === x.n, d = e.dates && e.dates[x.n];
               return '<button class="ex-stage' + (on ? ' on' : '') + '" style="' + (on ? 'background:' + x.col : '') + '" onclick="pexSetStage(\'' + s.id + '\',\'' + e.eid + '\',' + x.n + ')">' + x.icon + ' ' + x.label + (d ? '<small>' + exShortDate(d) + '</small>' : '') + '</button>';
             }).join('') + '</div>'
+          + '<div style="margin-top:8px">' + (pexInAfter(s, it)
+              ? '<button class="ex-mini" style="border-color:var(--string);background:var(--soft-green2)" onclick="pexToAfter(\'' + s.id + '\',\'' + e.eid + '\')">✓ In today\'s After notes (add again)</button>'
+              : '<button class="ex-mini" onclick="pexToAfter(\'' + s.id + '\',\'' + e.eid + '\')">📝 Add to After notes</button>') + '</div>'
           + '<textarea class="ex-note" placeholder="Note for this pupil (optional)" onchange="pexNote(\'' + s.id + '\',\'' + e.eid + '\',this.value)" oninput="autoGrow(this)" style="width:100%;box-sizing:border-box;margin-top:8px;min-height:38px;padding:6px 9px;border-radius:8px;border:1.5px solid var(--warm);font-family:\'Special Elite\',cursive;font-size:0.82rem">' + esc(e.note || '') + '</textarea>'
           + '</div>';
       });
@@ -13758,6 +13761,25 @@ function pexSetStage(sid, eid, n) {
   e.stage = n; e.dates = e.dates || {};
   if (!e.dates[n]) e.dates[n] = exTodayKey();
   save(); renderPupilExercises(sid);
+}
+// 📝 Adds a line about the exercise to the end of the After tab's lesson notes
+// (so it goes into the log when the lesson is saved). Fully editable there.
+function pexAfterText(s) {
+  const el = document.getElementById('after-note-' + s.id);
+  return el ? el.value : (typeof s.afterDraft === 'string' ? s.afterDraft : '');
+}
+function pexInAfter(s, it) { return !!it && pexAfterText(s).indexOf('🧩 ' + it.title) >= 0; }
+function pexToAfter(sid, eid) {
+  const s = getStudent(sid); if (!s) return;
+  const e = (s.exercises || []).find(function(x){ return x.eid === eid; }), it = exItem(eid);
+  if (!e || !it) return;
+  const line = '🧩 ' + it.title + ' (' + exStage(e.stage || 1).label.toLowerCase() + ')' + (e.note ? ': ' + e.note : '');
+  const el = document.getElementById('after-note-' + sid);
+  const cur = pexAfterText(s);
+  const val = cur + (cur && !cur.endsWith('\n') ? '\n' : '') + line;
+  if (el) { el.value = val; el.dataset.edited = '1'; try { autoGrow(el); } catch (x) {} }
+  saveAfterDraft(sid, val);
+  renderPupilExercises(sid);
 }
 function pexNote(sid, eid, val) {
   const s = getStudent(sid); if (!s) return;
