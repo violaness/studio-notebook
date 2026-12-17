@@ -960,6 +960,10 @@
 /* Library: shortcuts to each type under the Full library tile */
 .lib-kind-tile { border: none; border-radius: 14px; padding: 12px 6px; min-height: 52px; font-family: 'Special Elite', cursive; font-size: 0.82rem; font-weight: 600; cursor: pointer; box-shadow: 0 3px 10px rgba(5,39,11,0.14); line-height: 1.25; }
 .lib-kind-tile span { display: block; font-size: 0.7rem; opacity: 0.8; font-weight: 400; }
+.lib-kind-tile { position: relative; padding-left: 40px; padding-right: 40px; }
+.lib-kind-tile .kind-badge { position: absolute; top: 50%; right: 10px; transform: translateY(-50%); min-width: 24px; height: 24px; padding: 0 7px; box-sizing: border-box;
+  display: none; align-items: center; justify-content: center; border-radius: 999px; background: rgba(255,255,255,0.28); color: inherit; font-size: 0.78rem; font-weight: 700; opacity: 1; }
+.lib-kind-tile .kind-badge.show { display: flex; }
 .lib-kind-tile.active { outline: 3px solid var(--ink); outline-offset: 2px; }
 @media (max-width: 600px) { #lib-kind-tiles { grid-template-columns: repeat(2, minmax(0,1fr)) !important; } }
 
@@ -1192,14 +1196,14 @@ snApplyTheme();
     </button>
   </div>
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:20px">
-    <button class="lib-tile lib-kind-tile" style="background:color-mix(in srgb, var(--viola) 55%, var(--ink));color:#fff" onclick="showLibrarySection('techsets')">🛠 Checklist sets<span id="tile-techsets-badge" style="display:inline;font-size:0.82rem"></span></button>
+    <button class="lib-tile lib-kind-tile" style="background:color-mix(in srgb, var(--viola) 55%, var(--ink));color:#fff" onclick="showLibrarySection('techsets')">🛠 Checklist sets<span id="tile-techsets-badge" class="kind-badge"></span></button>
     <button class="lib-tile lib-kind-tile" style="background:var(--deep);color:#fff" onclick="showLibrarySection('video')">🎬 Video library</button>
     <button class="lib-tile lib-kind-tile" style="background:var(--ink);color:#fff" onclick="showLibrarySection('technical')">🎯 Technical focus</button>
     <button class="lib-tile lib-kind-tile" style="background:var(--advanced);color:#fff" onclick="showLibrarySection('voice')">🎤 Voice text</button>
-    <button class="lib-tile lib-kind-tile" style="background:var(--violin);color:#fff" onclick="showLibrarySection('examscales')">🎓 Exam scales <span id="tile-exam-badge" style="font-size:0.82rem"></span></button>
-    <button class="lib-tile lib-kind-tile" style="background:#7a4c26;color:#fff" onclick="showLibrarySection('cards')">🗂️ Card drawer <span id="tile-cards-badge" style="font-size:0.82rem"></span></button>
-    <button class="lib-tile lib-kind-tile" style="background:var(--string);color:var(--ink)" onclick="showLibrarySection('exercises')">🧩 Exercise bank <span id="tile-ex-badge" style="font-size:0.82rem"></span></button>
-    <button class="lib-tile lib-kind-tile" style="background:var(--sky);color:var(--ink)" onclick="openIdeaBoard()">💭 Idea boards</button>
+    <button class="lib-tile lib-kind-tile" style="background:var(--violin);color:#fff" onclick="showLibrarySection('examscales')">🎓 Exam scales<span id="tile-exam-badge" class="kind-badge"></span></button>
+    <button class="lib-tile lib-kind-tile" style="background:#7a4c26;color:#fff" onclick="showLibrarySection('cards')">🗂️ Card drawer<span id="tile-cards-badge" class="kind-badge"></span></button>
+    <button class="lib-tile lib-kind-tile" style="background:var(--string);color:var(--ink)" onclick="showLibrarySection('exercises')">🧩 Exercise bank<span id="tile-ex-badge" class="kind-badge"></span></button>
+    <button class="lib-tile lib-kind-tile" style="background:var(--sky);color:var(--ink)" onclick="openIdeaBoard()">💭 Idea boards<span id="tile-ideas-badge" class="kind-badge"></span></button>
   </div>
 
   <!-- LIBRARY PANELS -->
@@ -11136,6 +11140,11 @@ function sortByTitle(list) {
   });
 }
 
+// Round count in the corner of a small Library tile (same look as the big tiles)
+function setKindBadge(id, n) {
+  const el = document.getElementById(id); if (!el) return;
+  if (n > 0) { el.textContent = n; el.classList.add('show'); } else { el.textContent = ''; el.classList.remove('show'); }
+}
 function updateLibraryBadges() {
   const lib = visibleLibraryPieces();
   const count = function(k){ return lib.filter(function(p){ return libKind(p) === k; }).length; };
@@ -11151,7 +11160,11 @@ function updateLibraryBadges() {
   setBadge('tile-violaness-badge',  count('violaness'));
   // Small tile: plain count under the name
   const ts = document.getElementById('tile-techsets-badge');
-  if (ts) ts.textContent = (techniqueSets || []).length ? ' · ' + techniqueSets.length : '';
+  if (ts) setKindBadge('tile-techsets-badge', (techniqueSets || []).length);
+  try { setKindBadge('tile-exam-badge', (examScaleLists || []).length); } catch (e) {}
+  try { setKindBadge('tile-cards-badge', (pieceCards || []).length); } catch (e) {}
+  try { setKindBadge('tile-ex-badge', exerciseBank.items.length); } catch (e) {}
+  try { setKindBadge('tile-ideas-badge', (ideaBoards || []).length); } catch (e) {}
 }
 
 // Jump from a pupil's Technique tab to a bank in the Library, remembering
@@ -12209,7 +12222,7 @@ function lcardStampHTML(c) {
 }
 function renderCardDrawer() {
   const box = document.getElementById('lcard-drawer'); if (!box) return;
-  const badge = document.getElementById('tile-cards-badge'); if (badge) badge.textContent = pieceCards.length ? '· ' + pieceCards.length : '';
+  setKindBadge('tile-cards-badge', pieceCards.length);
   const q = lcardNorm((document.getElementById('lcard-search') || {}).value || '');
   const words = q ? q.split(' ') : [];
   const shown = lcardSorted().filter(function(c) {
@@ -13528,7 +13541,7 @@ function renderExerciseBank() {
   const box = document.getElementById('exb-list'); if (!box) return;
   const qEl = document.getElementById('exb-search');
   const q = (qEl ? qEl.value : '').trim().toLowerCase();
-  const badge = document.getElementById('tile-ex-badge'); if (badge) badge.textContent = exerciseBank.items.length ? '(' + exerciseBank.items.length + ')' : '';
+  setKindBadge('tile-ex-badge', exerciseBank.items.length);
   const who = {};
   (students || []).forEach(function(s) { if (s.retired) return; (s.exercises || []).forEach(function(e) { (who[e.eid] = who[e.eid] || []).push({ s: s, e: e }); }); });
   const secs = exerciseBank.sections.concat([{ id: '', name: 'Not in a section' }]);
@@ -15529,7 +15542,7 @@ function renderExamListManager() {
   // keep the Full library's 🎼 Scales pill in step after a save / delete
   if (libKindFilter === 'scales') { try { renderLibPieces(); } catch (e) {} } else { try { renderLibKindChips(); } catch (e) {} }
   const el = document.getElementById('exam-list-saved'); if (!el) return;
-  const badge = document.getElementById('tile-exam-badge'); if (badge) badge.textContent = examScaleLists.length ? '(' + examScaleLists.length + ')' : '';
+  setKindBadge('tile-exam-badge', examScaleLists.length);
   const fl = document.getElementById('exam-lib-filters');
   if (fl) {
     const chip = function(kind, val, label) {
@@ -15772,6 +15785,7 @@ function showBillingDates(id, blockIdx) {
     + (rows || '<div style="font-size:0.85rem;color:var(--muted);font-style:italic;padding:8px 0">No lessons logged in this half-term yet.</div>')
     + '<div style="font-size:0.85rem;font-weight:700;color:var(--deep);margin-top:10px">💷 ' + charged + ' chargeable lesson' + (charged === 1 ? '' : 's') + '</div>'
     + weeklySum
+    + (s.paysWeekly && charged ? '<button onclick="openStatement(\'' + s.id + '\',' + blockIdx + ')" style="width:100%;margin-top:10px;background:none;border:1.5px solid var(--viola);color:var(--viola);border-radius:12px;padding:10px;font-family:\'Special Elite\',cursive;font-size:0.9rem;cursor:pointer">📄 Payment statement to send</button>' : '')
     + '<div class="modal-actions"><button class="btn-primary" onclick="document.getElementById(\'billing-dates-pop\').classList.remove(\'open\')">Close</button></div>'
     + '</div>';
   ov.classList.add('open');
@@ -17380,6 +17394,180 @@ function openInvoiceWindow(items, title) {
         a.href = w.URL.createObjectURL(f); a.download = f.name;
         w.document.body.appendChild(a); a.click(); a.remove();
       });
+    } catch (e) { w.alert('Sorry, the PDF could not be made: ' + e.message); }
+  };
+}
+
+// ── 📄 PAYMENT STATEMENT (weekly payers) ──────────────────────────────────
+// Every chargeable lesson in the half-term, showing which are paid (with the
+// date) and which are still to pay, with totals and your payment details.
+// Same look as the invoice; saved as a PDF to send. The message is editable.
+function statementLines(s, block) {
+  return (s.log || []).map(function(e){ return { e: e, d: parseLogDate(e.date) }; })
+    .filter(function(x){ return x.d && x.d >= block.start && x.d <= block.end && (x.e.attendance === 'present' || x.e.attendance === 'absent-late'); })
+    .sort(function(a, b){ return a.d - b.d; })
+    .map(function(x) {
+      return {
+        date: x.d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }),
+        what: x.e.attendance === 'absent-late' ? 'Late cancellation' : 'Lesson',
+        amt: lessonAmount(s, x.e),
+        paid: x.e.paidOn ? ymdLocal(x.e.paidOn).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : ''
+      };
+    });
+}
+function statementTotals(lines) {
+  let total = 0, paid = 0;
+  lines.forEach(function(l){ total += l.amt; if (l.paid) paid += l.amt; });
+  return { total: total, paid: paid, owe: total - paid };
+}
+const STATEMENT_MESSAGE_DEFAULT = 'Hello,\n\nPlease find attached a statement for [names]\'s lessons this half-term ([term]). It shows the lessons that have been paid for, and [amount] still to pay.\n\nThank you very much.\n\nBest wishes,\n[my name]';
+function statementMessage(s, block) {
+  const tpl = (invoiceSettings && typeof invoiceSettings.statementMsg === 'string' && invoiceSettings.statementMsg.trim()) ? invoiceSettings.statementMsg : STATEMENT_MESSAGE_DEFAULT;
+  return fillMagicWords(tpl, s, block, invPounds(statementTotals(statementLines(s, block)).owe));
+}
+function statementTitle(s, block) { return 'Payment statement - ' + invInstrument(s) + ' lessons - ' + block.label + ' ' + block.start.getFullYear() + ' - ' + s.name; }
+function statementPageHTML(s, block) {
+  const st = invoiceSettings || {};
+  const lines = statementLines(s, block), tot = statementTotals(lines);
+  const now = effectiveNow();
+  const missing = '<span style="color:#c0392b">(add in Invoice details)</span>';
+  return '<section class="page">'
+    + '<div class="head"><img src="' + (st.logo || INVOICE_LOGO) + '" alt="">'
+    + '<div class="contact"><div class="big">' + esc(st.name || '') + '</div><div class="big">' + esc(st.phone || '') + '</div>'
+    + '<div>' + esc(st.email || '') + '</div><div>' + esc(st.website || '') + '</div></div></div>'
+    + '<h1>' + invInstrument(s) + ' Lessons - Payment Statement</h1>'
+    + '<p class="u">Lessons for ' + esc(invTermTitle(block.label)) + ' - ' + block.start.getFullYear() + '</p>'
+    + '<table class="info"><tr><td>Statement Date:</td><td>' + now.getDate() + '/' + (now.getMonth() + 1) + '/' + now.getFullYear() + '</td></tr>'
+    + '<tr><td>Pupil\'s Name:</td><td>' + esc(s.name) + '</td></tr></table>'
+    + '<table class="stmt"><tr><th>Date</th><th></th><th class="r">Amount</th><th>Payment</th></tr>'
+    + lines.map(function(l) {
+        return '<tr><td>' + esc(l.date) + '</td><td>' + l.what + '</td><td class="r">' + invPounds(l.amt) + '</td>'
+          + (l.paid ? '<td>Paid ' + esc(l.paid) + '</td>' : '<td class="owe">Still to pay</td>') + '</tr>';
+      }).join('')
+    + '</table>'
+    + '<table class="sum"><tr><td>Total for the half-term</td><td class="r">' + invPounds(tot.total) + '</td></tr>'
+    + '<tr><td>Paid so far</td><td class="r">' + invPounds(tot.paid) + '</td></tr>'
+    + '<tr class="tot"><td>Still to pay</td><td class="r">' + invPounds(tot.owe) + '</td></tr></table>'
+    + '<p class="u">Payment Terms:</p>'
+    + '<div class="pay">Payment, if made by bank transfer:<br>'
+    + 'Payee Name: ' + esc(st.name || '') + '<br>'
+    + 'Payee Sort Code: ' + (st.sortCode ? esc(st.sortCode) : missing) + '<br>'
+    + 'Account: ' + esc(st.bank || '') + '<br>'
+    + 'Payee Account Number: ' + (st.account ? esc(st.account) : missing) + '<br>'
+    + 'Payee Reference: ' + invFamRef([s]) + ' ' + esc(s.name) + '</div>'
+    + '</section>';
+}
+function statementPdfPage(s, block, logoInfo) {
+  const st = invoiceSettings || {};
+  const lines = statementLines(s, block), tot = statementTotals(lines);
+  const now = effectiveNow();
+  const k = 2.83465, W = 595.28, H = 841.89, L = 22 * k, R = W - 22 * k;
+  const blue = '0.29 0.392 0.569', ink = '0.067 0.067 0.067', amber = '0.70 0.40 0.05';
+  let c = '', y = 24 * k;
+  const text = function(str, x, size, col) { c += 'BT ' + col + ' rg /F1 ' + size + ' Tf ' + x.toFixed(2) + ' ' + (H - y).toFixed(2) + ' Td (' + pdfStr(str) + ') Tj ET\n'; };
+  const right = function(str, x, size, col) { text(str, x - pdfWidth(str, size), size, col); };
+  const centre = function(str, size, col) { text(str, (W - pdfWidth(str, size)) / 2, size, col); };
+  const line = function(x1, y1, x2, y2, wd) { c += ink + ' RG ' + (wd || 0.6) + ' w ' + x1.toFixed(2) + ' ' + (H - y1).toFixed(2) + ' m ' + x2.toFixed(2) + ' ' + (H - y2).toFixed(2) + ' l S\n'; };
+  const under = function(str, size) { y += size; text(str, L, size, ink); line(L, y + 1.6, L + pdfWidth(str, size), y + 1.6, 0.5); };
+  if (logoInfo) {
+    const lw = 40 * k, lh = lw * logoInfo.h / logoInfo.w;
+    c += 'q ' + lw.toFixed(2) + ' 0 0 ' + lh.toFixed(2) + ' ' + ((W - lw) / 2).toFixed(2) + ' ' + (H - y - lh).toFixed(2) + ' cm /Im1 Do Q\n';
+    y += lh + 4;
+  }
+  [[st.name, 12.5], [st.phone, 12.5], [st.email, 10.5], [st.website, 10.5]].forEach(function(p) { y += p[1] * 1.3; if (p[0]) centre(p[0], p[1], blue); });
+  y += 9 * k + 18; centre(invInstrument(s) + ' Lessons - Payment Statement', 18, blue); y += 9 * k;
+  under('Lessons for ' + invTermTitle(block.label) + ' - ' + block.start.getFullYear(), 10.5);
+  y += 4 * k;
+  [['Statement Date:', now.getDate() + '/' + (now.getMonth() + 1) + '/' + now.getFullYear()], ['Pupil\'s Name:', s.name]].forEach(function(r) {
+    y += 10.5 * 1.35; text(r[0], L, 10.5, ink); text(r[1], L + 38 * k, 10.5, ink);
+  });
+  y += 9 * k;
+  // Table
+  const cWhat = L + 42 * k, cAmt = L + 104 * k, cPay = L + 112 * k, rowH = 10 * 1.75;
+  y += 10; text('Date', L, 10, ink); text('', cWhat, 10, ink); right('Amount', cAmt, 10, ink); text('Payment', cPay, 10, ink);
+  y += 5; line(L, y, R, y, 0.6); y -= 5;
+  y += 5;
+  lines.forEach(function(l) {
+    y += rowH;
+    text(l.date, L, 10, ink); text(l.what, cWhat, 10, ink); right(invPounds(l.amt), cAmt, 10, ink);
+    if (l.paid) text('Paid ' + l.paid, cPay, 10, ink); else text('Still to pay', cPay, 10, amber);
+  });
+  y += 7; line(L, y, R, y, 0.6);
+  y += 6 * k;
+  [['Total for the half-term', invPounds(tot.total), ink], ['Paid so far', invPounds(tot.paid), ink], ['Still to pay', invPounds(tot.owe), tot.owe > 0.005 ? amber : ink]].forEach(function(r, i) {
+    y += 10.5 * 1.6; text(r[0], L, i === 2 ? 11.5 : 10.5, r[2]); right(r[1], cAmt, i === 2 ? 11.5 : 10.5, r[2]);
+  });
+  y += 10 * k;
+  under('Payment Terms:', 10.5);
+  y += 3 * k;
+  ['Payment, if made by bank transfer:', 'Payee Name: ' + (st.name || ''), 'Payee Sort Code: ' + (st.sortCode || ''),
+   'Account: ' + (st.bank || ''), 'Payee Account Number: ' + (st.account || ''),
+   'Payee Reference: ' + invFamRef([s]) + ' ' + s.name].forEach(function(tx) { y += 9.5 * 1.5; text(tx, L, 9.5, ink); });
+  return c;
+}
+function statementPdf(s, block) {
+  const logo = pdfB64Bytes(((invoiceSettings && invoiceSettings.logo) || INVOICE_LOGO).split(',')[1]);
+  const info = pdfJpegInfo(logo);
+  const name = block.start.getFullYear() + ' - ' + block.label + ' - ' + s.name + ' - Payment statement';
+  return { bytes: pdfBuild([statementPdfPage(s, block, info)], info ? logo : null), name: name.replace(/[\/\\:*?"<>|]/g, '-') + '.pdf' };
+}
+function openStatement(id, blockIdx) {
+  const s = getStudent(id), block = termBlocks()[blockIdx]; if (!s || !block) return;
+  const em = invEmails(s);
+  const btn = 'font-family:inherit;font-size:14px;padding:9px 18px;border-radius:8px;border:none;cursor:pointer';
+  const html = '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
+    + '<meta name="theme-color" content="#05270B"><title>' + esc(statementTitle(s, block)) + '</title>'
+    + '<link href="https://fonts.googleapis.com/css2?family=Special+Elite&display=swap" rel="stylesheet"><style>'
+    + '@page{size:A4;margin:0}html{background:#05270B}body{margin:0;min-height:100vh;font-family:"Special Elite","Courier New",Courier,monospace;color:#111}'
+    + '.page{box-sizing:border-box;width:210mm;max-width:100%;min-height:297mm;margin:12px auto;padding:22mm 22mm 16mm;background:#fff}'
+    + '.head{text-align:center}.head img{width:40mm;display:block;margin:0 auto 4px}.contact{color:#4a6491;font-size:10.5pt;line-height:1.35}.contact .big{font-size:12.5pt}'
+    + 'h1{text-align:center;font-weight:400;color:#4a6491;font-size:18pt;margin:9mm 0 9mm}.u{text-decoration:underline;font-size:10.5pt;margin:0 0 4mm}'
+    + 'table.info{border-collapse:collapse;font-size:10.5pt;margin-bottom:8mm}table.info td{padding:1px 0}table.info td:first-child{width:38mm}'
+    + 'table.stmt{border-collapse:collapse;width:100%;font-size:10pt;margin-bottom:6mm}table.stmt th{font-weight:400;text-align:left;border-bottom:1px solid #111;padding:3px 4px}'
+    + 'table.stmt td{padding:4px;border-bottom:1px dashed #ccc}.r{text-align:right}.owe{color:#b36609}'
+    + 'table.sum{border-collapse:collapse;font-size:10.5pt;margin-bottom:10mm}table.sum td{padding:3px 12mm 3px 0}table.sum tr.tot td{font-size:11.5pt;color:#b36609}'
+    + '.pay{font-size:9.5pt;line-height:1.5}'
+    + '.bar{position:sticky;top:0;display:flex;gap:10px;justify-content:center;flex-wrap:wrap;padding:10px;padding-top:calc(10px + env(safe-area-inset-top));background:#05270B;z-index:2}'
+    + '.msg{max-width:210mm;margin:10px auto 0;background:#fff;border-radius:10px;padding:10px 12px;box-sizing:border-box}.msg textarea{width:100%;box-sizing:border-box;min-height:150px;font-family:inherit;font-size:14px;line-height:1.5;border:1.5px solid #d9d4c8;border-radius:8px;padding:8px}'
+    + 'a.mail{font-family:inherit;font-size:14px;padding:9px 16px;border-radius:8px;background:#fff;color:#1a4a6b;border:1.5px solid #a8c8e8;text-decoration:none}'
+    + '@media print{html,body{background:#fff}.bar,.msg{display:none}.page{margin:0}}'
+    + '</style></head><body>'
+    + '<div class="bar"><button onclick="shareStmt()" style="' + btn + ';background:#29789E;color:#fff">📤 Save PDF</button>'
+    + '<a class="mail" id="stmt-mail" href="#" onclick="return mailStmt()">✉️ Email ' + (em.length ? esc(em.join(', ')) : '<span style="color:#b7791f">(no email in ✏️ Edit)</span>') + '</a>'
+    + '<button onclick="window.close()" style="' + btn + ';background:#fff;color:#2F5C1A">← Close</button></div>'
+    + '<div class="msg"><div style="font-size:13px;color:#555;margin-bottom:5px">✏️ Your message (you can change it, and it\'s remembered for next time):</div>'
+    + '<textarea id="stmt-msg">' + esc(statementMessage(s, block)) + '</textarea></div>'
+    + statementPageHTML(s, block) + '</body></html>';
+  const w = window.open('', '_blank');
+  if (!w) { alert('Please allow pop-ups to make the statement.'); return; }
+  w.document.write(html); w.document.close();
+  // Keep your wording for next time (with the names and amounts turned back into [magic words])
+  const remember = function() {
+    const ta = w.document.getElementById('stmt-msg'); if (!ta) return '';
+    const txt = ta.value;
+    const owe = invPounds(statementTotals(statementLines(s, block)).owe);
+    const first = String((invoiceSettings && invoiceSettings.name) || '').trim().split(/\s+/)[0];
+    let tpl = txt.split(owe).join('[amount]').split(s.name).join('[names]').split(block.label).join('[term]');
+    if (first) tpl = tpl.split(first).join('[my name]');
+    invoiceSettings.statementMsg = tpl; save();
+    return txt;
+  };
+  w.mailStmt = function() {
+    const body = remember();
+    w.location.href = 'mailto:' + em.join(',') + '?subject=' + encodeURIComponent(statementTitle(s, block)) + '&body=' + encodeURIComponent(body);
+    return false;
+  };
+  w.shareStmt = function() {
+    try {
+      const body = remember();
+      const f = statementPdf(s, block);
+      const file = new w.File([f.bytes], f.name, { type: 'application/pdf' });
+      const nav = w.navigator, data = { files: [file], title: statementTitle(s, block) };
+      if (body) data.text = body;
+      if (nav.canShare && nav.canShare(data)) { nav.share(data).catch(function(){}); return; }
+      if (nav.canShare && nav.canShare({ files: [file] })) { nav.share({ files: [file] }).catch(function(){}); return; }
+      const a = w.document.createElement('a'); a.href = w.URL.createObjectURL(file); a.download = f.name;
+      w.document.body.appendChild(a); a.click(); a.remove();
     } catch (e) { w.alert('Sorry, the PDF could not be made: ' + e.message); }
   };
 }
