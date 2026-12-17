@@ -1332,7 +1332,7 @@ snApplyTheme();
     <div class="admin-panel-head"><span>🧩 Exercise bank</span><button class="admin-panel-close" onclick="closeLibrarySections()">✕ Close</button></div>
     <div style="font-size:0.75rem;color:var(--muted);margin:2px 0 8px">Your mini exercises, in sections. Add them to a pupil from their 🧩 Exercises tab, and you'll see here who's doing each one.</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 10px">
-      <input type="search" id="exb-search" placeholder="🔍 Search exercises…" oninput="renderExerciseBank()" autocomplete="off" style="flex:1;min-width:160px">
+      <input type="search" id="exb-search" placeholder="Search exercises…" oninput="renderExerciseBank()" autocomplete="off" style="flex:1;min-width:160px">
       <button onclick="exbEdit('new','')" style="background:var(--viola);color:#fff;border:none;border-radius:10px;padding:8px 14px;font-family:'Special Elite',cursive;font-size:0.85rem;cursor:pointer">＋ New exercise</button>
       <button onclick="exbAddSection()" style="background:none;border:1.5px solid var(--viola);color:var(--viola);border-radius:10px;padding:8px 14px;font-family:'Special Elite',cursive;font-size:0.85rem;cursor:pointer">＋ New section</button>
     </div>
@@ -13540,13 +13540,18 @@ function renderExerciseBank() {
     });
     if (!sec.id && !items.length && !(exbEditing && exbEditing.section === '' )) return;
     if (q && !items.length) return;
-    html += '<div class="ex-sec-head"><h4>📂 ' + esc(sec.name) + ' <span style="font-size:0.75rem;color:var(--muted);font-weight:400">' + items.length + '</span></h4>'
+    // Tap a section's name to fold it away (remembered). Searching opens everything.
+    const key = sec.id || '_none';
+    const shut = !q && (exerciseBank.collapsed || []).indexOf(key) >= 0 && !(exbEditing && exbEditing.section === sec.id);
+    html += '<div class="ex-sec-head"><h4 onclick="exbToggleSection(\'' + key + '\')" style="cursor:pointer" title="Tap to open or close">'
+      + '<span style="display:inline-block;width:1em;color:var(--muted)">' + (shut ? '▸' : '▾') + '</span> 📂 ' + esc(sec.name) + ' <span style="font-size:0.75rem;color:var(--muted);font-weight:400">' + items.length + '</span></h4>'
       + (sec.id ? (si > 0 ? '<button class="ex-mini" onclick="exbMoveSection(' + si + ',-1)" title="Move up">▲</button>' : '')
         + (si < exerciseBank.sections.length - 1 ? '<button class="ex-mini" onclick="exbMoveSection(' + si + ',1)" title="Move down">▼</button>' : '')
         + '<button class="ex-mini" onclick="exbRenameSection(\'' + sec.id + '\')">✏️</button>'
         + '<button class="ex-mini" onclick="exbRemoveSection(\'' + sec.id + '\')" title="Remove section (exercises are kept)">✕</button>'
         + '<button class="ex-mini" onclick="exbEdit(\'new\',\'' + sec.id + '\')">＋ Add</button>' : '')
       + '</div>';
+    if (shut) return;
     if (exbEditing && exbEditing.id === 'new' && exbEditing.section === sec.id) html += exbFormHTML(null, sec.id);
     items.forEach(function(it) {
       if (exbEditing && exbEditing.id === it.id) { html += exbFormHTML(it, it.section); return; }
@@ -13565,6 +13570,12 @@ function renderExerciseBank() {
   });
   box.innerHTML = html || '<div style="color:var(--muted);font-style:italic">No exercises match.</div>';
   const f = document.getElementById('exb-f-title'); if (f && !f.value) f.focus();
+}
+function exbToggleSection(key) {
+  const c = exerciseBank.collapsed = exerciseBank.collapsed || [];
+  const i = c.indexOf(key);
+  if (i >= 0) c.splice(i, 1); else c.push(key);
+  saveExerciseBank(); renderExerciseBank();
 }
 function exbFormHTML(it, secId) {
   return '<div class="ex-card" style="border-left-color:#e8a33c;background:var(--soft-green3)">'
