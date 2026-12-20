@@ -17340,14 +17340,14 @@ function copyToClipboardIn(w, text, el) {
   w.prompt('Copy this address:', text);
 }
 // Copy without any pop-up (used as Send is tapped); shows a note in the window
-function quietCopyIn(w, text) {
+function quietCopyIn(w, text, note) {
   if (!text) return;
   try {
     if (w.navigator.clipboard && w.navigator.clipboard.writeText) {
       w.navigator.clipboard.writeText(text).then(function() {
         let n = w.document.getElementById('copied-note');
         if (!n) { n = w.document.createElement('div'); n.id = 'copied-note'; n.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#2F5C1A;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;z-index:9;font-family:inherit'; w.document.body.appendChild(n); }
-        n.textContent = '\ud83d\udccb Address copied: in Mail, tap To and Paste';
+        n.textContent = '\ud83d\udccb ' + (note || 'Copied');
         setTimeout(function(){ if (n) n.remove(); }, 6000);
       }, function(){});
     }
@@ -17395,7 +17395,7 @@ function openInvoiceWindow(items, title) {
     + '</style></head><body>'
     + '<div class="bar"><button onclick="shareInv([' + all + '])" style="background:#29789E;color:#fff">' + (many ? '\ud83d\udce4 Save all ' + items.length + ' PDFs' : '\u2709\ufe0f Send invoice (PDF attached)') + '</button>' + topEm + topSub
     + '<button onclick="window.close()" style="background:#fff;color:#2F5C1A">← Close</button></div>'
-    + '<div class="help">Tap \u2709\ufe0f Send and choose Mail. The PDF, your message and the subject go in by themselves, and the email address is copied for you: just tap To and Paste. (The \ud83d\udccb buttons are spares, in case anything doesn\'t come through.)</div>'
+    + '<div class="help">Tap \u2709\ufe0f Send and choose Mail. The PDF and your message go in by themselves, and the subject is copied for you: tap Subject and Paste. In To, start typing the parent\'s name or address and Mail will suggest it (or use \ud83d\udccb Copy).</div>'
     + pages + '</body></html>';
   const w = window.open('', '_blank');
   if (!w) { alert('Please allow pop-ups to make the invoice.'); return; }
@@ -17407,8 +17407,9 @@ function openInvoiceWindow(items, title) {
   w.invPdf = function(i) { const it = items[i]; return invoicePdf([it], invoiceFileName(it.s, it.block)); };
   w.shareInv = function(ix) {
     try {
-      // Copy the parent's address on the same tap, so in Mail it's just To → Paste
-      if (ix.length === 1) quietCopyIn(w, invEmails(items[ix[0]].s).join(', '));
+      // Copy the subject on the same tap (the iPad ignores a shared subject), so in Mail it's Subject → Paste.
+      // Mail suggests the parent's address as you type, once you've emailed them before.
+      if (ix.length === 1) quietCopyIn(w, invSubject(items[ix[0]].s, items[ix[0]].block), 'Subject copied: in Mail, tap Subject and Paste');
       const files = ix.map(function(i) { const f = w.invPdf(i); return new w.File([f.bytes], f.name, { type: 'application/pdf' }); });
       const nav = w.navigator;
       const data = { files: files };
@@ -17567,7 +17568,7 @@ function openStatement(id, blockIdx) {
     + (em.length ? '<button class="mail" id="stmt-mail" onclick="copyAddr(\'' + escJs(em.join(', ')) + '\', this)">📋 Copy ' + esc(em.join(', ')) + '</button>' : '<span class="mail" style="color:#b7791f">(no email in ✏️ Edit)</span>')
     + '<button class="mail" onclick="copyAddr(\'' + escJs(statementTitle(s, block)) + '\', this)">📋 Copy subject</button>'
     + '<button onclick="window.close()" style="' + btn + ';background:#fff;color:#2F5C1A">← Close</button></div>'
-    + '<div style="max-width:210mm;margin:8px auto 0;color:#dfe9d8;font-size:13px;text-align:center;line-height:1.4">Tap ✉️ Send and choose Mail. The PDF, your message and the subject go in by themselves, and the email address is copied for you: just tap To and Paste. (The 📋 buttons are spares, in case anything doesn\'t come through.)</div>'
+    + '<div style="max-width:210mm;margin:8px auto 0;color:#dfe9d8;font-size:13px;text-align:center;line-height:1.4">Tap ✉️ Send and choose Mail. The PDF and your message go in by themselves, and the subject is copied for you: tap Subject and Paste. In To, start typing the parent\'s name or address and Mail will suggest it (or use 📋 Copy).</div>'
     + '<div class="msg"><div style="font-size:13px;color:#555;margin-bottom:5px">✏️ Your message (you can change it, and it\'s remembered for next time):</div>'
     + '<textarea id="stmt-msg">' + esc(statementMessage(s, block)) + '</textarea></div>'
     + statementPageHTML(s, block) + '</body></html>';
@@ -17593,7 +17594,7 @@ function openStatement(id, blockIdx) {
   };
   w.shareStmt = function() {
     try {
-      quietCopyIn(w, em.join(', '));
+      quietCopyIn(w, statementTitle(s, block), 'Subject copied: in Mail, tap Subject and Paste');
       const body = remember();
       const f = statementPdf(s, block);
       const file = new w.File([f.bytes], f.name, { type: 'application/pdf' });
