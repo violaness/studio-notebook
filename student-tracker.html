@@ -17331,18 +17331,30 @@ function invMailto(s, block) {
     + '&body=' + encodeURIComponent(invMessage(s, block));
 }
 
+// Copies text (an email address) inside an invoice/statement window, and says so on the button
+function copyToClipboardIn(w, text, el) {
+  const done = function() { if (el) { const old = el.textContent; el.textContent = '\u2713 Copied'; setTimeout(function(){ el.textContent = old; }, 1800); } };
+  try {
+    if (w.navigator.clipboard && w.navigator.clipboard.writeText) { w.navigator.clipboard.writeText(text).then(done, function(){ w.prompt('Copy this address:', text); }); return; }
+  } catch (e) {}
+  w.prompt('Copy this address:', text);
+}
 function openInvoiceWindow(items, title) {
   const many = items.length > 1;
   const btn = 'font-family:inherit;font-size:14px;padding:9px 18px;border-radius:8px;border:none;cursor:pointer;background:#29789E;color:#fff';
   const pages = items.map(function(it, i) {
     const em = invEmails(it.s);
-    const emTag = '<a class="mail" href="' + esc(invMailto(it.s, it.block)) + '">\u2709\ufe0f Email ' + (em.length ? esc(em.join(', ')) : '<span style="color:#b7791f">(no email in \u270f\ufe0f Edit)</span>') + '</a>';
-    return (many ? '<div class="pbar"><button onclick="shareInv([' + i + '])" style="' + btn + '">\ud83d\udce4 Save ' + esc(invNames(invFamily(it.s))) + '</button>' + emTag + '</div>' : '')
+    // Mail links can't carry an attachment, so sending always goes through the
+    // share sheet (PDF attached + your message). The address has its own copy button.
+    const emTag = em.length ? '<button class="mail" onclick="copyAddr(\'' + escJs(em.join(', ')) + '\', this)">\ud83d\udccb Copy ' + esc(em.join(', ')) + '</button>' : '<span class="mail" style="color:#b7791f">(no email in \u270f\ufe0f Edit)</span>';
+    const subTag = '<button class="mail" onclick="copyAddr(\'' + escJs(invSubject(it.s, it.block)) + '\', this)">\ud83d\udccb Copy subject</button>';
+    return (many ? '<div class="pbar"><button onclick="shareInv([' + i + '])" style="' + btn + '">\u2709\ufe0f Send ' + esc(invNames(invFamily(it.s))) + '\'s invoice (PDF attached)</button>' + emTag + subTag + '</div>' : '')
       + invoicePageHTML(it.s, it.block);
   }).join('');
   const all = items.map(function(it, i){ return i; }).join(',');
   const oneEm = !many ? invEmails(items[0].s) : [];
-  const topEm = !many ? '<a class="mail" href="' + esc(invMailto(items[0].s, items[0].block)) + '">\u2709\ufe0f Email ' + (oneEm.length ? esc(oneEm.join(', ')) : '') + '</a>' : '';
+  const topSub = !many ? '<button class="mail" onclick="copyAddr(\'' + escJs(invSubject(items[0].s, items[0].block)) + '\', this)">\ud83d\udccb Copy subject</button>' : '';
+  const topEm = !many ? (oneEm.length ? '<button class="mail" onclick="copyAddr(\'' + escJs(oneEm.join(', ')) + '\', this)">\ud83d\udccb Copy ' + esc(oneEm.join(', ')) + '</button>' : '<span class="mail" style="color:#b7791f">(no email in \u270f\ufe0f Edit)</span>') : '';
   const html = '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
     + '<meta name="theme-color" content="#05270B"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">'
     + '<title>' + esc(title) + '</title><link href="https://fonts.googleapis.com/css2?family=Special+Elite&display=swap" rel="stylesheet"><style>'
@@ -17363,14 +17375,17 @@ function openInvoiceWindow(items, title) {
     + '.bar{position:sticky;top:0;display:flex;gap:10px;justify-content:center;flex-wrap:wrap;padding:10px;padding-top:calc(10px + env(safe-area-inset-top));background:#05270B}'
     + '.bar button{font-family:inherit;font-size:14px;padding:9px 18px;border-radius:8px;border:none;cursor:pointer}'
     + '.pbar{width:210mm;margin:18px auto 0;display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}'
-    + 'a.mail{font-family:inherit;font-size:14px;padding:9px 16px;border-radius:8px;background:#fff;color:#1a4a6b;border:1.5px solid #a8c8e8;text-decoration:none;display:inline-flex;align-items:center;gap:4px}'
+    + '.help{max-width:210mm;margin:8px auto 0;color:#2F5C1A;font-size:13px;text-align:center;line-height:1.4}'
+    + '.mail{font-family:inherit;font-size:14px;padding:9px 16px;border-radius:8px;background:#fff;color:#1a4a6b;border:1.5px solid #a8c8e8;text-decoration:none;cursor:pointer;display:inline-flex;align-items:center;gap:4px}'
     + '@media print{html,body{background:#fff}.bar,.pbar{display:none}.page{margin:0}}'
     + '</style></head><body>'
-    + '<div class="bar"><button onclick="shareInv([' + all + '])" style="background:#29789E;color:#fff">\ud83d\udce4 ' + (many ? 'Save all ' + items.length + ' PDFs' : 'Save PDF') + '</button>' + topEm
+    + '<div class="bar"><button onclick="shareInv([' + all + '])" style="background:#29789E;color:#fff">' + (many ? '\ud83d\udce4 Save all ' + items.length + ' PDFs' : '\u2709\ufe0f Send invoice (PDF attached)') + '</button>' + topEm + topSub
     + '<button onclick="window.close()" style="background:#fff;color:#2F5C1A">← Close</button></div>'
+    + '<div class="help">Tap \u2709\ufe0f Send, then choose Mail: the PDF and your message go in by themselves. The subject should fill in too. If it doesn\'t, use \ud83d\udccb Copy subject. Use \ud83d\udccb Copy to paste the address into To.</div>'
     + pages + '</body></html>';
   const w = window.open('', '_blank');
   if (!w) { alert('Please allow pop-ups to make the invoice.'); return; }
+  w.copyAddr = function(addr, el) { copyToClipboardIn(w, addr, el); };
   w.document.write(html);
   w.document.close();
   // The PDF for each invoice is made when you tap Share (one file per family).
@@ -17385,7 +17400,7 @@ function openInvoiceWindow(items, title) {
         const it = items[ix[0]];
         const msg = invMessage(it.s, it.block);
         if (msg) data.text = msg;
-        data.title = invTermTitle(it.block.label) + ' invoice - ' + invNames(invFamily(it.s));
+        data.title = invSubject(it.s, it.block); // Mail uses this as the subject where it can
       }
       if (nav.canShare && nav.canShare(data)) { nav.share(data).catch(function(){}); return; }
       if (nav.canShare && nav.canShare({ files: files })) { nav.share({ files: files }).catch(function(){}); return; }
@@ -17529,12 +17544,14 @@ function openStatement(id, blockIdx) {
     + '.pay{font-size:9.5pt;line-height:1.5}'
     + '.bar{position:sticky;top:0;display:flex;gap:10px;justify-content:center;flex-wrap:wrap;padding:10px;padding-top:calc(10px + env(safe-area-inset-top));background:#05270B;z-index:2}'
     + '.msg{max-width:210mm;margin:10px auto 0;background:#fff;border-radius:10px;padding:10px 12px;box-sizing:border-box}.msg textarea{width:100%;box-sizing:border-box;min-height:150px;font-family:inherit;font-size:14px;line-height:1.5;border:1.5px solid #d9d4c8;border-radius:8px;padding:8px}'
-    + 'a.mail{font-family:inherit;font-size:14px;padding:9px 16px;border-radius:8px;background:#fff;color:#1a4a6b;border:1.5px solid #a8c8e8;text-decoration:none}'
+    + '.mail{font-family:inherit;font-size:14px;padding:9px 16px;border-radius:8px;background:#fff;color:#1a4a6b;border:1.5px solid #a8c8e8;text-decoration:none;cursor:pointer}'
     + '@media print{html,body{background:#fff}.bar,.msg{display:none}.page{margin:0}}'
     + '</style></head><body>'
-    + '<div class="bar"><button onclick="shareStmt()" style="' + btn + ';background:#29789E;color:#fff">📤 Save PDF</button>'
-    + '<a class="mail" id="stmt-mail" href="#" onclick="return mailStmt()">✉️ Email ' + (em.length ? esc(em.join(', ')) : '<span style="color:#b7791f">(no email in ✏️ Edit)</span>') + '</a>'
+    + '<div class="bar"><button onclick="shareStmt()" style="' + btn + ';background:#29789E;color:#fff">✉️ Send statement (PDF attached)</button>'
+    + (em.length ? '<button class="mail" id="stmt-mail" onclick="copyAddr(\'' + escJs(em.join(', ')) + '\', this)">📋 Copy ' + esc(em.join(', ')) + '</button>' : '<span class="mail" style="color:#b7791f">(no email in ✏️ Edit)</span>')
+    + '<button class="mail" onclick="copyAddr(\'' + escJs(statementTitle(s, block)) + '\', this)">📋 Copy subject</button>'
     + '<button onclick="window.close()" style="' + btn + ';background:#fff;color:#2F5C1A">← Close</button></div>'
+    + '<div style="max-width:210mm;margin:8px auto 0;color:#dfe9d8;font-size:13px;text-align:center;line-height:1.4">Tap ✉️ Send, then choose Mail: the PDF and your message go in by themselves. The subject should fill in too. If it doesn\'t, use 📋 Copy subject. Use 📋 Copy to paste the address into To.</div>'
     + '<div class="msg"><div style="font-size:13px;color:#555;margin-bottom:5px">✏️ Your message (you can change it, and it\'s remembered for next time):</div>'
     + '<textarea id="stmt-msg">' + esc(statementMessage(s, block)) + '</textarea></div>'
     + statementPageHTML(s, block) + '</body></html>';
@@ -17552,6 +17569,7 @@ function openStatement(id, blockIdx) {
     invoiceSettings.statementMsg = tpl; save();
     return txt;
   };
+  w.copyAddr = function(addr, el) { copyToClipboardIn(w, addr, el); };
   w.mailStmt = function() {
     const body = remember();
     w.location.href = 'mailto:' + em.join(',') + '?subject=' + encodeURIComponent(statementTitle(s, block)) + '&body=' + encodeURIComponent(body);
