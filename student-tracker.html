@@ -11228,7 +11228,7 @@ function updateAdminBadges() {
   let giftsOutstanding = 0;
   try {
     if (typeof students !== 'undefined' && typeof getGiftList === 'function') {
-      students.forEach(s => { if (!s.retired && getGiftList(s).some(g => !g.done)) giftsOutstanding++; }); // pupils still to thank
+      students.forEach(s => { if (!s.retired && recentGifts(s).some(x => !x.g.done)) giftsOutstanding++; }); // pupils still to thank
     }
   } catch (e) {}
   setBadge('tile-gifts-badge', giftsOutstanding);
@@ -17959,6 +17959,30 @@ function removeSpeechReplacement(idx) {
 //          page as a permanent record; `done` only controls whether it still
 //          shows in the Library's outstanding list.
 
+// 📅 Gifts received only looks at gifts from this date on (older ones stay on
+// the pupil's page). Saved as YYYY-MM-DD in studio_gift_since; default is
+// two months ago.
+function giftSince() {
+  const v = localStorage.getItem('studio_gift_since');
+  if (v && /^\d{4}-\d{2}-\d{2}$/.test(v)) return v;
+  // Default: the last two months (so Christmas gifts still show in January)
+  const d = effectiveNow(); d.setMonth(d.getMonth() - 2); return scalYmd(d);
+}
+function giftInRange(g) {
+  if (!g || !g.date) return true; // undated: can't tell, so keep it showing
+  const d = parseLogDate(g.date); if (!d) return true;
+  return scalYmd(d) >= giftSince();
+}
+// Recent gifts with their position in the full list (so ticks hit the right one)
+function recentGifts(s) {
+  const out = [];
+  getGiftList(s).forEach(function(g, i){ if (giftInRange(g)) out.push({ g: g, i: i }); });
+  return out;
+}
+function setGiftSince(v) {
+  if (v) localStorage.setItem('studio_gift_since', v); else localStorage.removeItem('studio_gift_since');
+  renderGiftsList();
+}
 function getGiftList(s) {
   const ld = s.littleDetails || {};
   return Array.isArray(ld.giftList) ? ld.giftList : [];
@@ -18033,8 +18057,8 @@ function renderGiftsList() {
   const pupils = students.filter(function(s){ return !s.retired; }).sort(function(a, b){ return a.name.localeCompare(b.name); });
   const toThank = [], thanked = [], none = [];
   pupils.forEach(function(s) {
-    const gifts = getGiftList(s);
-    if (gifts.some(function(g){ return !g.done; })) toThank.push(s);
+    const gifts = recentGifts(s);
+    if (gifts.some(function(x){ return !x.g.done; })) toThank.push(s);
     else if (gifts.length) thanked.push(s);
     else none.push(s);
   });
@@ -18046,7 +18070,11 @@ function renderGiftsList() {
   const tpl = giftThanksTemplate();
   const taStyle = 'width:100%;box-sizing:border-box;padding:8px 10px;border-radius:8px;border:1.5px solid #f5d5c0;font-family:\'Special Elite\',cursive;font-size:0.85rem;line-height:1.5';
   const sentCount = pupils.filter(function(s){ return (s.littleDetails || {}).msgSent; }).length;
-  let html = '<details class="gift-tpl"' + (giftTplOpen ? ' open' : '') + ' ontoggle="giftTplOpen=this.open" style="background:#fff;border:1.5px dashed #f5d5c0;border-radius:10px;padding:8px 12px;margin-bottom:12px">'
+  let html = '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;font-size:0.82rem">'
+    + '<span>\ud83d\udcc5 Show gifts from</span>'
+    + '<input type="date" value="' + giftSince() + '" onchange="setGiftSince(this.value)" style="padding:6px 9px;border-radius:8px;border:1.5px solid #f5d5c0;font-family:\'Special Elite\',cursive;font-size:0.82rem;-webkit-appearance:none;appearance:none">'
+    + '<span style="font-size:0.7rem;color:var(--muted)">Older gifts are hidden here but stay on each pupil\'s page.</span></div>'
+    + '<details class="gift-tpl"' + (giftTplOpen ? ' open' : '') + ' ontoggle="giftTplOpen=this.open" style="background:#fff;border:1.5px dashed #f5d5c0;border-radius:10px;padding:8px 12px;margin-bottom:12px">'
     + '<summary style="cursor:pointer;font-size:0.85rem;font-weight:700;color:#c0622f">\ud83d\udcdd Your message to everyone</summary>'
     + '<textarea id="gift-tpl" oninput="autoGrow(this)" onchange="saveGiftThanksTemplate(this.value)" style="' + taStyle + ';margin-top:8px;min-height:120px">' + esc(tpl) + '</textarea>'
     + '<div style="font-size:0.8rem;font-weight:700;color:#c0622f;margin-top:10px">\ud83c\udf81 Thank-you line (only for pupils who gave a gift)</div>'
@@ -18096,8 +18124,9 @@ function giftMarkSent(id, on) {
   save(); renderGiftsList();
 }
 function giftWords(s) {
-  const open = getGiftList(s).filter(function(g){ return !g.done; });
-  const list = (open.length ? open : getGiftList(s)).map(function(g){
+  const recent = recentGifts(s).map(function(x){ return x.g; });
+  const open = recent.filter(function(g){ return !g.done; });
+  const list = (open.length ? open : recent).map(function(g){
     const w = String(g.text || '').trim().replace(/^(an?|the)\s+/i, '');
     // "Box of chocolates" reads better mid-sentence as "box of chocolates" (but leave "UK", "iPad" etc.)
     return /^[A-Z][a-z]/.test(w) ? w.charAt(0).toLowerCase() + w.slice(1) : w;
@@ -18109,7 +18138,7 @@ function giftMessageFor(s) {
   const ld = s.littleDetails || {};
   if (typeof ld.thanksDraft === 'string' && ld.thanksDraft.trim()) return ld.thanksDraft;
   const me = String((invoiceSettings && invoiceSettings.name) || '').trim().split(/\s+/)[0] || '';
-  const hasGift = getGiftList(s).some(function(g){ return !g.done; });
+  const hasGift = recentGifts(s).some(function(x){ return !x.g.done; });
   let tpl = giftThanksTemplate();
   if (tpl.indexOf('[thanks]') < 0 && hasGift) tpl = tpl.replace(/\n\n/, '\n\n[thanks]\n\n'); // no spot chosen: after the greeting
   tpl = hasGift ? tpl.split('[thanks]').join(giftThanksLine())
@@ -18117,7 +18146,7 @@ function giftMessageFor(s) {
   return tpl.replace(/\n{3,}/g, '\n\n').split('[name]').join(s.name.split(' ')[0]).split('[gift]').join(giftWords(s)).split('[my name]').join(me);
 }
 function giftPupilCard(s, kind) {
-  const gifts = getGiftList(s);
+  const gifts = recentGifts(s);
   const col = kind === 'thank' ? '#f5d5c0' : kind === 'done' ? 'var(--string)' : '#e5e1d8';
   const bg = kind === 'thank' ? '#fff9f7' : kind === 'done' ? 'var(--soft-green3)' : '#fff';
   let h = '<div id="giftcard-' + s.id + '" style="background:' + bg + ';border:1.5px solid ' + col + ';border-radius:10px;padding:9px 12px;margin-bottom:7px">'
@@ -18128,7 +18157,8 @@ function giftPupilCard(s, kind) {
   h += '<button onclick="giftToggleMsg(\'' + s.id + '\')" style="background:#c0622f;color:#fff;border:none;border-radius:8px;padding:6px 12px;font-family:\'Special Elite\',cursive;font-size:0.8rem;cursor:pointer">\ud83d\udcac ' + (giftOpenMsg[s.id] ? 'Hide message' : 'Message') + '</button>';
   h += '</div>';
   if (gifts.length) {
-    h += gifts.map(function(g, i) {
+    h += gifts.map(function(x) {
+      const g = x.g, i = x.i;
       return '<div style="display:flex;align-items:center;gap:8px;font-size:0.82rem;margin-top:4px">'
         + '<span style="flex:1">' + (g.done ? '\u2713 ' : '\ud83c\udf81 ') + esc(g.text || '') + (g.date ? '<span style="font-size:0.7rem;color:var(--muted);margin-left:8px">' + esc(g.date) + '</span>' : '') + '</span>'
         + (g.done ? '<button onclick="markGiftUndone(\'' + s.id + '\',' + i + ')" title="Not thanked yet" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:0.72rem;text-decoration:underline">undo</button>'
@@ -19402,6 +19432,7 @@ function backupData() {
     studio_idea_sections: localStorage.getItem('studio_idea_sections') || '[]',
     studio_gift_thanks:   localStorage.getItem('studio_gift_thanks')   || '',
     studio_gift_line:     localStorage.getItem('studio_gift_line')     || '',
+    studio_gift_since:    localStorage.getItem('studio_gift_since')    || '',
     studio_exercises:     localStorage.getItem('studio_exercises')     || 'null',
     studio_my_practice_labels: localStorage.getItem('studio_my_practice_labels') || '[]',
     studio_extra_lessons: localStorage.getItem('studio_extra_lessons') || '{}',
@@ -19460,7 +19491,7 @@ function restoreData(event) {
       const keys = ['studio_students','studio_custom_chips','studio_deleted_builtins','studio_custom_pieces',
         'studio_tech_categories','studio_custom_tech_cats','studio_lending_log','studio_speech_replacements','studio_video_links','studio_video_cats_removed','studio_video_teachers','studio_hidden_pieces','studio_hidden_piece_cats',
         'studio_one_off_moves','studio_waiting_list','studio_daily_notes',
-        'studio_term','studio_term_dates','studio_eod','studio_skipped_weeks','studio_schoolyear_bumped','studio_idea_boards','studio_idea_current','studio_idea_sections','studio_gift_thanks','studio_gift_line','studio_exercises','studio_my_practice','studio_my_practice_labels','studio_extra_lessons','studio_technique_defaults','studio_technique_sets','studio_study_book_bank','studio_method_book_bank','studio_album_bank','studio_rates','studio_billing_paid','studio_invoice_settings','studio_invoice_nos','studio_invoice_extras','studio_invoice_sent','studio_income_log','studio_invoice_thanks','studio_other_income','studio_theme','studio_violaness_sheets','studio_violaness_cats','studio_cal_url','studio_dark_mode_REMOVED'];
+        'studio_term','studio_term_dates','studio_eod','studio_skipped_weeks','studio_schoolyear_bumped','studio_idea_boards','studio_idea_current','studio_idea_sections','studio_gift_thanks','studio_gift_line','studio_gift_since','studio_exercises','studio_my_practice','studio_my_practice_labels','studio_extra_lessons','studio_technique_defaults','studio_technique_sets','studio_study_book_bank','studio_method_book_bank','studio_album_bank','studio_rates','studio_billing_paid','studio_invoice_settings','studio_invoice_nos','studio_invoice_extras','studio_invoice_sent','studio_income_log','studio_invoice_thanks','studio_other_income','studio_theme','studio_violaness_sheets','studio_violaness_cats','studio_cal_url','studio_dark_mode_REMOVED'];
       keys.push('studio_exam_scales', 'studio_piece_cards', 'studio_card_highlights', 'studio_card_pins', 'studio_calendar', 'studio_calendar_notes', 'studio_sessions');
       keys.forEach(k => { if (payload[k] !== undefined && payload[k] !== '') localStorage.setItem(k, payload[k]); });
       try { examScaleLists = JSON.parse(localStorage.getItem('studio_exam_scales') || '[]'); } catch (e) {}
