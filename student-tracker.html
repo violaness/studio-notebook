@@ -1622,7 +1622,7 @@ snApplyTheme();
   <section class="admin-panel" id="panel-gifts" style="display:none">
     <div class="admin-panel-head"><span>🎁 Gifts received <span style="font-weight:400;font-size:0.8rem" id="gifts-summary-count"></span></span><button class="admin-panel-close" onclick="closeAdminSections()">✕ Close</button></div>
     <div style="margin-top:10px">
-      <div style="font-size:0.72rem;color:var(--muted);margin-bottom:12px">Gifts still to thank someone for. Tick one off and it clears from here - it stays on the pupil's page as a record.</div>
+      <div style="font-size:0.72rem;color:var(--muted);margin-bottom:12px">Every pupil is here, so you can spot anyone you've forgotten to add. Gifts stay on each pupil's page as a record.</div>
       <div id="gifts-list"></div>
     </div>
   </section>
@@ -2245,6 +2245,10 @@ snApplyTheme();
     <div class="field-group">
       <label class="field-label">Parent / contact email (optional)</label>
       <input type="text" id="edit-email" placeholder="email@example.com">
+    </div>
+    <div class="field-group">
+      <label class="field-label">Parent / contact mobile, for WhatsApp (optional)</label>
+      <input type="tel" id="edit-phone" placeholder="07…" autocomplete="off">
     </div>
     <div class="modal-actions">
       <button class="btn-ghost" onclick="closeEditModal()">Cancel</button>
@@ -7432,6 +7436,7 @@ function openEditModal(id) {
   document.getElementById('edit-dob').value        = s.dob        || '';
   document.getElementById('edit-schoolyear').value = s.schoolYear || '';
   document.getElementById('edit-email').value      = s.email      || '';
+  document.getElementById('edit-phone').value      = s.phone      || '';
   document.getElementById('edit-rate').value       = s.rate       || '';
   const _rent = s.rental || {};
   document.getElementById('edit-rents').checked = !!_rent.on;
@@ -7472,6 +7477,7 @@ function saveEditModal() {
   s.dob        = document.getElementById('edit-dob').value;
   s.schoolYear = document.getElementById('edit-schoolyear').value;
   s.email      = document.getElementById('edit-email').value.trim();
+  s.phone      = document.getElementById('edit-phone').value.trim();
   s.rate       = document.getElementById('edit-rate').value;
   s.rental     = document.getElementById('edit-rents').checked
     ? { on: true, what: document.getElementById('edit-rent-what').value.trim(), fee: parseFloat(document.getElementById('edit-rent-fee').value) || 0 }
@@ -11222,7 +11228,7 @@ function updateAdminBadges() {
   let giftsOutstanding = 0;
   try {
     if (typeof students !== 'undefined' && typeof getGiftList === 'function') {
-      students.forEach(s => getGiftList(s).forEach(g => { if (!g.done) giftsOutstanding++; }));
+      students.forEach(s => { if (!s.retired && getGiftList(s).some(g => !g.done)) giftsOutstanding++; }); // pupils still to thank
     }
   } catch (e) {}
   setBadge('tile-gifts-badge', giftsOutstanding);
@@ -18024,59 +18030,184 @@ function removeGift(id, idx) {
 function renderGiftsList() {
   const el = document.getElementById('gifts-list'); if (!el) return;
   const countEl = document.getElementById('gifts-summary-count');
-
-  // Flatten to {student, gift, idx} for every outstanding gift
-  const outstanding = [];
-  students.forEach(function(s) {
-    getGiftList(s).forEach(function(g, i) {
-      if (!g.done) outstanding.push({ s: s, g: g, idx: i });
-    });
+  const pupils = students.filter(function(s){ return !s.retired; }).sort(function(a, b){ return a.name.localeCompare(b.name); });
+  const toThank = [], thanked = [], none = [];
+  pupils.forEach(function(s) {
+    const gifts = getGiftList(s);
+    if (gifts.some(function(g){ return !g.done; })) toThank.push(s);
+    else if (gifts.length) thanked.push(s);
+    else none.push(s);
   });
-  outstanding.sort(function(a, b) { return a.s.name.localeCompare(b.s.name); });
-
+  try { updateAdminBadges(); } catch (e) {}
   if (countEl) {
-    countEl.textContent = outstanding.length > 0
-      ? outstanding.length + ' to thank'
-      : 'all done \u2713';
-    countEl.style.color = outstanding.length > 0 ? '#e67e22' : 'var(--viola)';
+    countEl.textContent = toThank.length ? toThank.length + ' to thank' : 'all done \u2713';
+    countEl.style.color = toThank.length ? '#e67e22' : 'var(--viola)';
   }
-
-  const pupilOptions = [...students]
-    .sort(function(a,b) { return a.name.localeCompare(b.name); })
-    .map(function(s) { return '<option value="' + s.id + '">' + esc(s.name) + '</option>'; })
-    .join('');
-
-  const addRow = '<div style="background:#fff9f7;border:1.5px solid #f5d5c0;border-radius:10px;padding:10px 12px;margin-top:10px">'
-    + '<div style="font-size:0.68rem;font-weight:700;color:#c0622f;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:6px">Add a gift</div>'
-    + '<div style="display:flex;flex-wrap:wrap;gap:6px">'
-    + '<select id="gift-add-pupil" style="flex:1;min-width:110px;padding:7px 10px;border-radius:8px;border:1.5px solid #f5d5c0;font-family:\'Special Elite\',cursive;font-size:0.82rem;background:#fff;color:var(--ink)">' + pupilOptions + '</select>'
-    + '<input type="text" id="gift-add-text" placeholder="e.g. Bottle of wine…" maxlength="120"'
-    + ' onkeydown="if(event.key===\'Enter\')addGiftFromLibrary()"'
-    + ' style="flex:2;min-width:130px;padding:7px 10px;border-radius:8px;border:1.5px solid #f5d5c0;font-family:\'Special Elite\',cursive;font-size:0.82rem;background:#fff;color:var(--ink);box-sizing:border-box">'
-    + '<button onclick="addGiftFromLibrary()" style="background:#c0622f;color:#fff;border:none;border-radius:8px;padding:7px 16px;font-family:\'Special Elite\',cursive;font-size:0.8rem;font-weight:600;cursor:pointer;white-space:nowrap">+ Add</button>'
-    + '</div></div>';
-
-  if (outstanding.length === 0) {
-    el.innerHTML = '<p style="color:var(--muted);font-size:0.82rem;font-style:italic">Nothing outstanding - all thank yous sent. \ud83c\udf89</p>' + addRow;
-    return;
+  const tpl = giftThanksTemplate();
+  const taStyle = 'width:100%;box-sizing:border-box;padding:8px 10px;border-radius:8px;border:1.5px solid #f5d5c0;font-family:\'Special Elite\',cursive;font-size:0.85rem;line-height:1.5';
+  const sentCount = pupils.filter(function(s){ return (s.littleDetails || {}).msgSent; }).length;
+  let html = '<details class="gift-tpl"' + (giftTplOpen ? ' open' : '') + ' ontoggle="giftTplOpen=this.open" style="background:#fff;border:1.5px dashed #f5d5c0;border-radius:10px;padding:8px 12px;margin-bottom:12px">'
+    + '<summary style="cursor:pointer;font-size:0.85rem;font-weight:700;color:#c0622f">\ud83d\udcdd Your message to everyone</summary>'
+    + '<textarea id="gift-tpl" oninput="autoGrow(this)" onchange="saveGiftThanksTemplate(this.value)" style="' + taStyle + ';margin-top:8px;min-height:120px">' + esc(tpl) + '</textarea>'
+    + '<div style="font-size:0.8rem;font-weight:700;color:#c0622f;margin-top:10px">\ud83c\udf81 Thank-you line (only for pupils who gave a gift)</div>'
+    + '<textarea id="gift-tpl-line" oninput="autoGrow(this)" onchange="saveGiftThanksLine(this.value)" style="' + taStyle + ';margin-top:5px;min-height:50px">' + esc(giftThanksLine()) + '</textarea>'
+    + '<div style="font-size:0.7rem;color:var(--muted);margin-top:4px">The thank-you line goes where [thanks] is in your message. Pupils with no gift just get the message without it. [name] becomes the pupil\'s name, [gift] the present and [my name] your name. You can change each pupil\'s copy below before sending.</div>'
+    + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">'
+    + '<button onclick="resetGiftThanksTemplate()" style="background:none;border:1.5px solid #f5d5c0;border-radius:8px;padding:5px 10px;font-family:\'Special Elite\',cursive;font-size:0.75rem;cursor:pointer;color:var(--ink)">\u21ba Back to the original wording</button>'
+    + (sentCount ? '<button onclick="giftClearSent()" style="background:none;border:1.5px solid #f5d5c0;border-radius:8px;padding:5px 10px;font-family:\'Special Elite\',cursive;font-size:0.75rem;cursor:pointer;color:var(--ink)">\u2709\ufe0f Clear the ' + sentCount + ' "message sent" tick' + (sentCount === 1 ? '' : 's') + ' (for next time)</button>' : '')
+    + '</div></details>';
+  const group = function(title, list, kind) {
+    if (!list.length) return '';
+    return '<div style="font-size:0.82rem;font-weight:700;color:var(--ink);margin:14px 0 6px">' + title + ' <span style="color:var(--muted);font-weight:400">' + list.length + '</span></div>'
+      + list.map(function(s){ return giftPupilCard(s, kind); }).join('');
+  };
+  html += group('\ud83c\udf81 To thank', toThank, 'thank')
+    + group('\u2754 No gift noted', none, 'none')
+    + group('\u2713 Thanked', thanked, 'done');
+  el.innerHTML = html;
+  el.querySelectorAll('textarea').forEach(function(ta){ autoGrow(ta); });
+}
+let giftTplOpen = false, giftOpenMsg = {};
+// Message to everyone (studio_gift_thanks) with a [thanks] spot, and the
+// thank-you line (studio_gift_line) that fills it only for gift-givers.
+const GIFT_THANKS_DEFAULT = 'Dear [name],\n\n[thanks]\n\nI hope you have a wonderful break, and I look forward to seeing you next term.\n\nBest wishes,\n[my name]';
+const GIFT_LINE_DEFAULT = 'Thank you so much for the lovely [gift], it was very kind of you and I really appreciated it.';
+function giftThanksTemplate() {
+  const v = localStorage.getItem('studio_gift_thanks');
+  return (v && v.trim()) ? v : GIFT_THANKS_DEFAULT;
+}
+function giftThanksLine() {
+  const v = localStorage.getItem('studio_gift_line');
+  return (v && v.trim()) ? v : GIFT_LINE_DEFAULT;
+}
+function saveGiftThanksTemplate(v) { localStorage.setItem('studio_gift_thanks', v); renderGiftsList(); }
+function saveGiftThanksLine(v) { localStorage.setItem('studio_gift_line', v); renderGiftsList(); }
+function resetGiftThanksTemplate() { localStorage.removeItem('studio_gift_thanks'); localStorage.removeItem('studio_gift_line'); giftTplOpen = true; renderGiftsList(); }
+function giftClearSent() {
+  if (!confirm('Clear all the "message sent" ticks, ready for your next round of messages?')) return;
+  students.forEach(function(s){ if (s.littleDetails) { delete s.littleDetails.msgSent; delete s.littleDetails.thanksDraft; } });
+  save(); renderGiftsList();
+}
+function giftMarkSent(id, on) {
+  const s = getStudent(id); if (!s) return;
+  if (!s.littleDetails) s.littleDetails = {};
+  if (on) s.littleDetails.msgSent = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  else delete s.littleDetails.msgSent;
+  save(); renderGiftsList();
+}
+function giftWords(s) {
+  const open = getGiftList(s).filter(function(g){ return !g.done; });
+  const list = (open.length ? open : getGiftList(s)).map(function(g){
+    const w = String(g.text || '').trim().replace(/^(an?|the)\s+/i, '');
+    // "Box of chocolates" reads better mid-sentence as "box of chocolates" (but leave "UK", "iPad" etc.)
+    return /^[A-Z][a-z]/.test(w) ? w.charAt(0).toLowerCase() + w.slice(1) : w;
+  }).filter(Boolean);
+  if (list.length <= 1) return list[0] || 'present';
+  return list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1];
+}
+function giftMessageFor(s) {
+  const ld = s.littleDetails || {};
+  if (typeof ld.thanksDraft === 'string' && ld.thanksDraft.trim()) return ld.thanksDraft;
+  const me = String((invoiceSettings && invoiceSettings.name) || '').trim().split(/\s+/)[0] || '';
+  const hasGift = getGiftList(s).some(function(g){ return !g.done; });
+  let tpl = giftThanksTemplate();
+  if (tpl.indexOf('[thanks]') < 0 && hasGift) tpl = tpl.replace(/\n\n/, '\n\n[thanks]\n\n'); // no spot chosen: after the greeting
+  tpl = hasGift ? tpl.split('[thanks]').join(giftThanksLine())
+                : tpl.replace(/[ \t]*\[thanks\][ \t]*\n?\n?/g, ''); // no gift: take the spot out neatly
+  return tpl.replace(/\n{3,}/g, '\n\n').split('[name]').join(s.name.split(' ')[0]).split('[gift]').join(giftWords(s)).split('[my name]').join(me);
+}
+function giftPupilCard(s, kind) {
+  const gifts = getGiftList(s);
+  const col = kind === 'thank' ? '#f5d5c0' : kind === 'done' ? 'var(--string)' : '#e5e1d8';
+  const bg = kind === 'thank' ? '#fff9f7' : kind === 'done' ? 'var(--soft-green3)' : '#fff';
+  let h = '<div id="giftcard-' + s.id + '" style="background:' + bg + ';border:1.5px solid ' + col + ';border-radius:10px;padding:9px 12px;margin-bottom:7px">'
+    + '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">'
+    + '<div style="font-weight:700;font-size:0.9rem;cursor:pointer;flex:1;min-width:120px" onclick="openStudentFrom(\'' + s.id + '\',\'library\')">' + instrDot(s.instrument) + esc(s.name) + '</div>';
+  const sentOn = (s.littleDetails || {}).msgSent;
+  if (sentOn) h += '<span style="font-size:0.72rem;color:var(--viola);white-space:nowrap">\u2709\ufe0f sent ' + esc(sentOn) + '</span>';
+  h += '<button onclick="giftToggleMsg(\'' + s.id + '\')" style="background:#c0622f;color:#fff;border:none;border-radius:8px;padding:6px 12px;font-family:\'Special Elite\',cursive;font-size:0.8rem;cursor:pointer">\ud83d\udcac ' + (giftOpenMsg[s.id] ? 'Hide message' : 'Message') + '</button>';
+  h += '</div>';
+  if (gifts.length) {
+    h += gifts.map(function(g, i) {
+      return '<div style="display:flex;align-items:center;gap:8px;font-size:0.82rem;margin-top:4px">'
+        + '<span style="flex:1">' + (g.done ? '\u2713 ' : '\ud83c\udf81 ') + esc(g.text || '') + (g.date ? '<span style="font-size:0.7rem;color:var(--muted);margin-left:8px">' + esc(g.date) + '</span>' : '') + '</span>'
+        + (g.done ? '<button onclick="markGiftUndone(\'' + s.id + '\',' + i + ')" title="Not thanked yet" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:0.72rem;text-decoration:underline">undo</button>'
+          : '<label style="display:flex;align-items:center;gap:5px;cursor:pointer;font-size:0.72rem;color:var(--muted);white-space:nowrap"><input type="checkbox" onchange="markGiftDone(\'' + s.id + '\',' + i + ')" style="width:18px;height:18px;accent-color:var(--viola)">Thank you sent</label>')
+        + '</div>';
+    }).join('');
   }
-
-  el.innerHTML = outstanding.map(function(o) {
-    return '<div style="background:#fff9f7;border:1.5px solid #f5d5c0;border-radius:10px;padding:10px 14px;margin-bottom:8px">'
-      + '<div style="display:flex;align-items:flex-start;gap:10px">'
-      + '<div style="flex:1;min-width:0">'
-      + '<div style="font-weight:700;font-size:0.9rem;cursor:pointer" onclick="openStudentFrom(\'' + o.s.id + '\',\'library\')">'
-      + instrDot(o.s.instrument) + esc(o.s.name) + '</div>'
-      + '<div style="font-size:0.82rem;color:var(--ink);margin-top:3px">' + esc(o.g.text || '')
-      + (o.g.date ? '<span style="font-size:0.7rem;color:var(--muted);margin-left:8px">' + esc(o.g.date) + '</span>' : '')
+  // Quick add (for anyone, so a forgotten gift can go straight in)
+  h += '<div style="display:flex;gap:6px;margin-top:6px"><input type="text" id="giftq-' + s.id + '" placeholder="' + (gifts.length ? '+ another gift…' : '+ add a gift…') + '" maxlength="120" onkeydown="if(event.key===\'Enter\')giftQuickAdd(\'' + s.id + '\')" style="flex:1;min-width:0;padding:5px 9px;border-radius:8px;border:1.5px solid ' + col + ';font-family:\'Special Elite\',cursive;font-size:0.78rem;background:#fff">'
+    + '<button onclick="giftQuickAdd(\'' + s.id + '\')" style="background:none;border:1.5px solid ' + col + ';border-radius:8px;padding:4px 10px;font-family:\'Special Elite\',cursive;font-size:0.78rem;cursor:pointer;color:var(--ink)">Add</button></div>';
+  if (giftOpenMsg[s.id]) {
+    const hasDraft = !!((s.littleDetails || {}).thanksDraft || '').trim();
+    h += '<div style="margin-top:8px;border-top:1px dashed #f5d5c0;padding-top:8px">'
+      + '<textarea id="giftmsg-' + s.id + '" oninput="autoGrow(this)" onchange="giftSaveDraft(\'' + s.id + '\',this.value)" style="width:100%;box-sizing:border-box;min-height:110px;padding:8px 10px;border-radius:8px;border:1.5px solid #f5d5c0;font-family:\'Special Elite\',cursive;font-size:0.85rem;line-height:1.5">' + esc(giftMessageFor(s)) + '</textarea>'
+      + '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px">'
+      + '<button onclick="giftWhatsApp(\'' + s.id + '\')" style="background:#25D366;color:#fff;border:none;border-radius:8px;padding:7px 14px;font-family:\'Special Elite\',cursive;font-size:0.82rem;cursor:pointer">\ud83d\udcac WhatsApp</button>'
+      + '<button onclick="giftCopy(\'' + s.id + '\',this)" style="background:#fff;border:1.5px solid #f5d5c0;border-radius:8px;padding:6px 12px;font-family:\'Special Elite\',cursive;font-size:0.8rem;cursor:pointer;color:var(--ink)">\ud83d\udccb Copy</button>'
+      + (hasDraft ? '<button onclick="giftResetDraft(\'' + s.id + '\')" style="background:none;border:none;font-family:\'Special Elite\',cursive;font-size:0.75rem;cursor:pointer;color:var(--muted);text-decoration:underline">\u21ba start again from your message</button>' : '')
+      + '<span style="flex:1"></span>'
+      + '<input type="tel" id="giftphone-' + s.id + '" value="' + esc(s.phone || '') + '" placeholder="\ud83d\udcf1 mobile (optional)" onchange="giftSavePhone(\'' + s.id + '\',this.value)" style="width:150px;padding:6px 9px;border-radius:8px;border:1.5px solid #f5d5c0;font-family:\'Special Elite\',cursive;font-size:0.78rem">'
       + '</div>'
-      + '</div>'
-      + '<label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:0.75rem;flex-shrink:0;white-space:nowrap;color:var(--muted)">'
-      + '<input type="checkbox" onchange="markGiftDone(\'' + o.s.id + '\',' + o.idx + ')" '
-      + 'style="width:18px;height:18px;cursor:pointer;accent-color:var(--viola)">'
-      + 'Thank you sent</label>'
-      + '</div></div>';
-  }).join('') + addRow;
+      + '<label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:0.78rem;margin-top:6px"><input type="checkbox"' + (sentOn ? ' checked' : '') + ' onchange="giftMarkSent(\'' + s.id + '\',this.checked)" style="width:18px;height:18px;accent-color:var(--viola)">Message sent' + (kind === 'thank' ? ' (tick the gift above too)' : '') + '</label>'
+      + '<div style="font-size:0.68rem;color:var(--muted);margin-top:4px">With a mobile number, WhatsApp opens their chat. Without one, you pick who to send it to.</div>'
+      + '</div>';
+  }
+  return h + '</div>';
+}
+function giftToggleMsg(id) { giftOpenMsg[id] = !giftOpenMsg[id]; renderGiftsList(); const ta = document.getElementById('giftmsg-' + id); if (ta) ta.focus(); }
+function giftSaveDraft(id, v) {
+  const s = getStudent(id); if (!s) return;
+  if (!s.littleDetails) s.littleDetails = {};
+  s.littleDetails.thanksDraft = v; save();
+}
+function giftResetDraft(id) {
+  const s = getStudent(id); if (!s) return;
+  if (s.littleDetails) delete s.littleDetails.thanksDraft;
+  save(); renderGiftsList();
+}
+function giftSavePhone(id, v) { const s = getStudent(id); if (!s) return; s.phone = v.trim(); save(); }
+function giftCurrentText(id) {
+  const ta = document.getElementById('giftmsg-' + id), s = getStudent(id);
+  if (ta && s && ta.value !== giftMessageFor(s)) giftSaveDraft(id, ta.value);
+  return ta ? ta.value : (s ? giftMessageFor(s) : '');
+}
+// UK mobiles: 07… becomes 447… for WhatsApp; anything else is used as typed (digits only)
+function waNumber(p) {
+  let d = String(p || '').replace(/[^\d+]/g, '');
+  if (!d) return '';
+  if (d.indexOf('+') === 0) d = d.slice(1);
+  else if (d.indexOf('00') === 0) d = d.slice(2);
+  else if (d.indexOf('0') === 0) d = '44' + d.slice(1);
+  return d.replace(/\D/g, '');
+}
+function giftWhatsApp(id) {
+  const s = getStudent(id); if (!s) return;
+  const phEl = document.getElementById('giftphone-' + id);
+  if (phEl && phEl.value.trim() !== (s.phone || '')) giftSavePhone(id, phEl.value);
+  const text = giftCurrentText(id);
+  const num = waNumber(s.phone);
+  window.open('https://wa.me/' + num + '?text=' + encodeURIComponent(text), '_blank');
+}
+function giftCopy(id, btn) {
+  const text = giftCurrentText(id);
+  const done = function() { if (btn) { btn.textContent = '\u2713 Copied'; setTimeout(function(){ btn.textContent = '\ud83d\udccb Copy'; }, 1600); } };
+  try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(text).then(done, function(){ prompt('Copy this message:', text); }); return; } } catch (e) {}
+  prompt('Copy this message:', text);
+}
+function giftQuickAdd(id) {
+  const s = getStudent(id), inp = document.getElementById('giftq-' + id); if (!s || !inp) return;
+  const text = inp.value.trim(); if (!text) { inp.focus(); return; }
+  if (!s.littleDetails) s.littleDetails = {};
+  if (!Array.isArray(s.littleDetails.giftList)) s.littleDetails.giftList = [];
+  s.littleDetails.giftList.push({ text: text, date: new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }), done: false });
+  save(); renderGiftsList();
+}
+function markGiftUndone(id, idx) {
+  const s = getStudent(id); if (!s) return;
+  const g = getGiftList(s)[idx]; if (!g) return;
+  g.done = false; save(); renderGiftsList();
 }
 
 // Tick off - clears from the Library list, stays on the pupil's page.
@@ -19269,6 +19400,8 @@ function backupData() {
     studio_idea_current:  localStorage.getItem('studio_idea_current')  || '',
     studio_my_practice:   localStorage.getItem('studio_my_practice')   || '{}',
     studio_idea_sections: localStorage.getItem('studio_idea_sections') || '[]',
+    studio_gift_thanks:   localStorage.getItem('studio_gift_thanks')   || '',
+    studio_gift_line:     localStorage.getItem('studio_gift_line')     || '',
     studio_exercises:     localStorage.getItem('studio_exercises')     || 'null',
     studio_my_practice_labels: localStorage.getItem('studio_my_practice_labels') || '[]',
     studio_extra_lessons: localStorage.getItem('studio_extra_lessons') || '{}',
@@ -19327,7 +19460,7 @@ function restoreData(event) {
       const keys = ['studio_students','studio_custom_chips','studio_deleted_builtins','studio_custom_pieces',
         'studio_tech_categories','studio_custom_tech_cats','studio_lending_log','studio_speech_replacements','studio_video_links','studio_video_cats_removed','studio_video_teachers','studio_hidden_pieces','studio_hidden_piece_cats',
         'studio_one_off_moves','studio_waiting_list','studio_daily_notes',
-        'studio_term','studio_term_dates','studio_eod','studio_skipped_weeks','studio_schoolyear_bumped','studio_idea_boards','studio_idea_current','studio_idea_sections','studio_exercises','studio_my_practice','studio_my_practice_labels','studio_extra_lessons','studio_technique_defaults','studio_technique_sets','studio_study_book_bank','studio_method_book_bank','studio_album_bank','studio_rates','studio_billing_paid','studio_invoice_settings','studio_invoice_nos','studio_invoice_extras','studio_invoice_sent','studio_income_log','studio_invoice_thanks','studio_other_income','studio_theme','studio_violaness_sheets','studio_violaness_cats','studio_cal_url','studio_dark_mode_REMOVED'];
+        'studio_term','studio_term_dates','studio_eod','studio_skipped_weeks','studio_schoolyear_bumped','studio_idea_boards','studio_idea_current','studio_idea_sections','studio_gift_thanks','studio_gift_line','studio_exercises','studio_my_practice','studio_my_practice_labels','studio_extra_lessons','studio_technique_defaults','studio_technique_sets','studio_study_book_bank','studio_method_book_bank','studio_album_bank','studio_rates','studio_billing_paid','studio_invoice_settings','studio_invoice_nos','studio_invoice_extras','studio_invoice_sent','studio_income_log','studio_invoice_thanks','studio_other_income','studio_theme','studio_violaness_sheets','studio_violaness_cats','studio_cal_url','studio_dark_mode_REMOVED'];
       keys.push('studio_exam_scales', 'studio_piece_cards', 'studio_card_highlights', 'studio_card_pins', 'studio_calendar', 'studio_calendar_notes', 'studio_sessions');
       keys.forEach(k => { if (payload[k] !== undefined && payload[k] !== '') localStorage.setItem(k, payload[k]); });
       try { examScaleLists = JSON.parse(localStorage.getItem('studio_exam_scales') || '[]'); } catch (e) {}
